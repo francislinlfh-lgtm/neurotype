@@ -51,11 +51,11 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
       )}
 
       <div className={`relative mt-2 w-full max-w-[52rem] transition-[filter,opacity] duration-200 ${paused ? 'opacity-30 blur-sm' : ''}`}>
-        <div className="mx-auto aspect-[1.45] max-h-[clamp(200px,47vh,500px)] w-full">
+        <div className="mx-auto aspect-[1.1] max-h-[clamp(200px,47vh,500px)] w-full sm:aspect-[1.45]">
           <BrainView view={s.view} highlight={s.parcels} tone={revealed ? (rush ? 'missed' : 'revealed') : 'target'} fast={rush} label={label} className="h-full w-full" />
         </div>
         <p className="m-0 mt-1 text-center text-xs text-sub">
-          {view.anterior === 'left' && <span className="text-dim">← anterior · </span>}
+          {view.anterior && <span className="text-dim">{view.anterior === 'left' ? '← anterior' : '↑ anterior'} · </span>}
           {view.caption}
         </p>
         {rush && (

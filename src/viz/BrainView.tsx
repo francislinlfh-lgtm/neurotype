@@ -35,6 +35,7 @@ function BrainViewImpl({ view, highlight, tone = 'target', className, fast, labe
       {atlas.outline.map((d, i) => (
         <path key={`o${i}`} d={d} className={meta.outline === 'silhouette' ? 'silhouette' : 'contour'} />
       ))}
+      {atlas.cavities?.map((d, i) => <path key={`c${i}`} d={d} className="cavity" />)}
       {Object.entries(atlas.parcels).map(([id, d]) => (
         <path key={id} d={d} className="parcel" data-parcel={id} data-on={lit.has(id) ? tone : undefined} />
       ))}

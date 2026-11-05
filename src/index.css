@@ -103,6 +103,7 @@
 /* Brain figure. Parcels fade between muted and accent; nothing else moves. */
 .parcel {
   fill: var(--color-parcel);
+  fill-rule: evenodd;
   stroke: var(--color-bg);
   stroke-width: 3;
   stroke-linejoin: round;
@@ -116,8 +117,16 @@ svg.brain-fast { animation-duration: 80ms; }
 svg.brain-fast .parcel { transition-duration: 60ms; }
 .silhouette {
   fill: var(--color-brain);
+  fill-rule: evenodd;
   stroke: var(--color-contour);
   stroke-width: 2;
+}
+/* Ventricles in the tract slices: cut back to the background. */
+.cavity {
+  fill: var(--color-bg);
+  fill-rule: evenodd;
+  stroke: var(--color-contour);
+  stroke-width: 1.5;
 }
 .contour {
   fill: none;

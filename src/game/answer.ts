@@ -39,11 +39,34 @@ export function editDistance(a: string, b: string): number {
 }
 
 /** Typos tolerated for an answer of this length. Short names must be exact. */
-export function typoTolerance(answer: string): number {
+export function lengthTolerance(answer: string): number {
   if (/\d/.test(answer)) return 0;
   if (answer.length < 6) return 0;
   if (answer.length < 13) return 1;
   return 2;
+}
+
+const toleranceCache = new Map<string, number>();
+
+/**
+ * Typos tolerated for one accepted answer, given the rest of the catalog: the length-based
+ * allowance, capped so it never reaches another structure's answer. ("forceps major" and
+ * "forceps minor" are two edits apart, so each tolerates one.)
+ */
+export function typoTolerance(answer: string, owner?: string, catalog?: readonly Structure[]): number {
+  const base = lengthTolerance(answer);
+  if (!catalog || base === 0) return base;
+  const key = `${owner}\u0000${answer}`;
+  const cached = toleranceCache.get(key);
+  if (cached !== undefined) return cached;
+  let nearest = Infinity;
+  for (const s of catalog) {
+    if (s.name === owner) continue;
+    for (const a of acceptedAnswers(s)) nearest = Math.min(nearest, editDistance(answer, a));
+  }
+  const tol = Math.max(0, Math.min(base, nearest - 1));
+  toleranceCache.set(key, tol);
+  return tol;
 }
 
 export type Verdict =
@@ -57,8 +80,9 @@ export type Verdict =
  * Judge a Recall answer.
  *
  * - exact match of the target's name or alias → correct
+ * - a "related" answer listed on the target (a functional area, or the parent of a part,
+ *   such as "cingulum" for the parahippocampal cingulum) → hint, not counted against knowledge
  * - exact match of another structure's answer → wrong (a real misidentification)
- * - a "related" answer (e.g. a functional area) → hint, not counted against knowledge
  * - within typo tolerance of the target and of no other structure → correct, spelling flagged
  * - anything else → wrong
  *
@@ -73,17 +97,19 @@ export function judge(input: string, target: Structure, catalog: readonly Struct
   const targetAnswers = acceptedAnswers(target);
   if (targetAnswers.includes(guess)) return { kind: 'correct', spelling: false };
 
+  // Curated hints come first: they may deliberately name a neighbouring structure.
+  const related = target.related?.find((r) => normalize(r.answer) === guess);
+  if (related) return { kind: 'related', hint: related.hint };
+
   const others = catalog.filter((s) => s.name !== target.name);
   if (others.some((s) => acceptedAnswers(s).includes(guess))) return { kind: 'wrong', namedOther: true };
 
-  const related = target.related?.find((r) => normalize(r.answer) === guess);
-  if (related) return { kind: 'related', hint: related.hint };
   // A functional name that belongs to some other structure is still a misidentification.
   if (others.some((s) => s.related?.some((r) => normalize(r.answer) === guess))) return { kind: 'wrong', namedOther: true };
 
   // A typo is credited only when it is within tolerance of the target and strictly closer to
   // the target than to anything else the player could have meant.
-  const nearTarget = targetAnswers.filter((a) => editDistance(guess, a) <= typoTolerance(a));
+  const nearTarget = targetAnswers.filter((a) => editDistance(guess, a) <= typoTolerance(a, target.name, catalog));
   if (nearTarget.length) {
     const dTarget = Math.min(...nearTarget.map((a) => editDistance(guess, a)));
     const dOther = Math.min(Infinity, ...others.flatMap((s) => acceptedAnswers(s).map((a) => editDistance(guess, a))));
@@ -91,6 +117,6 @@ export function judge(input: string, target: Structure, catalog: readonly Struct
   }
   // A misspelling of some other structure still names that structure. (Without this, typing
   // misspelt candidates would be a free way to probe for the answer.)
-  const nearOther = others.some((s) => acceptedAnswers(s).some((a) => editDistance(guess, a) <= typoTolerance(a)));
+  const nearOther = others.some((s) => acceptedAnswers(s).some((a) => editDistance(guess, a) <= typoTolerance(a, s.name, catalog)));
   return { kind: 'wrong', namedOther: nearOther };
 }

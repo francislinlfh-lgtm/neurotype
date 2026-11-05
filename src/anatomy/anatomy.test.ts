@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DECKS, findStructure, statKey } from './structures';
 import { VIEWS } from './views';
-import { acceptedAnswers, editDistance, judge, typoTolerance } from '../game/answer';
+import { acceptedAnswers, editDistance, judge, normalize, typoTolerance } from '../game/answer';
 import { CATALOG } from '../game/catalog';
 
 const all = Object.values(DECKS).flatMap((d) => d.structures);
@@ -31,25 +31,48 @@ describe('anatomy data ↔ atlas geometry', () => {
     }
   });
 
-  it('the same name always means the same highlight across decks', () => {
-    const byName = new Map<string, string>();
+  it('the same name in the same view always means the same highlight across decks', () => {
+    const byKey = new Map<string, string>();
     for (const s of all) {
-      const sig = `${s.view}:${[...s.parcels].sort().join('+')}`;
-      const prev = byName.get(s.name);
-      if (prev) expect(sig).toBe(prev);
-      byName.set(s.name, sig);
+      const sig = [...s.parcels].sort().join('+');
+      const prev = byKey.get(statKey(s));
+      if (prev) expect(sig, s.id).toBe(prev);
+      byKey.set(statKey(s), sig);
       expect(statKey(s)).toBe(`${s.name}@${s.view}`);
     }
   });
 
-  it('lobes do not overlap within the lateral panel', () => {
-    const lobes = DECKS.lobes.structures.filter((s) => s.view === 'lateral');
-    const owner = new Map<string, string>();
-    for (const s of lobes)
-      for (const p of s.parcels) {
-        expect(owner.get(p), `${p} in ${s.id} and ${owner.get(p)}`).toBeUndefined();
-        owner.set(p, s.id);
-      }
+  it('a name used in several views always has the same accepted answers', () => {
+    const byName = new Map<string, string>();
+    for (const s of all) {
+      const sig = acceptedAnswers(s).sort().join('|');
+      const prev = byName.get(s.name);
+      if (prev) expect(sig, s.id).toBe(prev);
+      byName.set(s.name, sig);
+    }
+  });
+
+  it('lobes do not overlap within a panel', () => {
+    for (const view of ['lateral', 'medial'] as const) {
+      const owner = new Map<string, string>();
+      for (const s of DECKS.lobes.structures.filter((x) => x.view === view))
+        for (const p of s.parcels) {
+          expect(owner.get(p), `${view}: ${p} in ${s.id} and ${owner.get(p)}`).toBeUndefined();
+          owner.set(p, s.id);
+        }
+    }
+  });
+
+  it('the paracentral lobule and cingulate cortex are never lit as part of a lobe', () => {
+    const lobeParcels = DECKS.lobes.structures.filter((s) => s.view === 'medial').flatMap((s) => s.parcels);
+    for (const p of ['paracentral', 'rostralanteriorcingulate', 'caudalanteriorcingulate', 'posteriorcingulate', 'isthmuscingulate']) expect(lobeParcels).not.toContain(p);
+  });
+
+  it('bilateral tracts light both hemispheres', () => {
+    for (const s of DECKS.tracts.structures) {
+      const sides = s.parcels.map((p) => (p.endsWith('-left') ? 'L' : p.endsWith('-right') ? 'R' : 'C'));
+      if (sides.includes('L') || sides.includes('R')) expect(sides.sort(), s.id).toEqual(['L', 'R']);
+    }
   });
 });
 
@@ -69,7 +92,7 @@ describe('answers are unambiguous', () => {
     for (const x of answers)
       for (const y of answers) {
         if (x.name === y.name) continue;
-        expect(editDistance(x.a, y.a) > typoTolerance(y.a), `"${x.a}" vs "${y.a}"`).toBe(true);
+        expect(editDistance(x.a, y.a) > typoTolerance(y.a, y.name, CATALOG), `"${x.a}" vs "${y.a}"`).toBe(true);
       }
   });
 
@@ -77,7 +100,12 @@ describe('answers are unambiguous', () => {
     for (const target of CATALOG)
       for (const other of CATALOG) {
         if (other.name === target.name) continue;
-        for (const a of acceptedAnswers(other)) expect(judge(a, target, CATALOG).kind, `"${a}" for ${target.name}`).toBe('wrong');
+        for (const a of acceptedAnswers(other)) {
+          const kind = judge(a, target, CATALOG).kind;
+          // Only a hint the target explicitly lists (e.g. "cingulum" for its parahippocampal part) may soften this.
+          const listed = target.related?.some((r) => normalize(r.answer) === a) ?? false;
+          expect(kind, `"${a}" for ${target.name}`).toBe(listed ? 'related' : 'wrong');
+        }
       }
   });
 });

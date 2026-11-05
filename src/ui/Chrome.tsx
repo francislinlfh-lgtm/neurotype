@@ -9,9 +9,11 @@ const MODES: { id: Mode; label: string; title: string }[] = [
 ];
 
 const DECK_TITLES: Record<DeckId, string> = {
-  lobes: 'lobes, cerebellum, brainstem, corpus callosum',
+  lobes: 'lobes on both surfaces, cerebellum, brainstem, corpus callosum',
   gyri: 'gyri and cortical regions, lateral and medial surfaces',
+  sulci: 'sulci and fissures, inflated lateral and medial surfaces',
   deep: 'deep grey matter and ventricles, coronal and midsagittal sections',
+  tracts: 'white-matter tracts, axial and coronal sections',
 };
 
 const LENGTH_ORDER: LengthId[] = ['time60', 'count10'];
@@ -92,7 +94,7 @@ export function Footer({ onSources, quiet }: { onSources: () => void; quiet: boo
         <span><Key>tab</Key> + <Key>enter</Key> restart</span>
       </div>
       <button type="button" onClick={onSources} className="text-dim transition-colors hover:text-sub">
-        atlas: ggseg · desikan-killiany · freesurfer aseg
+        atlas: ggseg · desikan-killiany · destrieux · aseg · tracula
       </button>
     </footer>
   );

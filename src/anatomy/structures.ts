@@ -23,7 +23,7 @@ export interface Structure {
   parcels: readonly string[];
 }
 
-export type DeckId = 'lobes' | 'gyri' | 'deep';
+export type DeckId = 'lobes' | 'gyri' | 'sulci' | 'deep' | 'tracts';
 
 export interface Deck {
   id: DeckId;
@@ -38,11 +38,22 @@ const PARIETAL = ['superiorparietal', 'inferiorparietal', 'supramarginal', 'post
 const TEMPORAL = ['superiortemporal', 'middletemporal', 'inferiortemporal', 'bankssts', 'transversetemporal'];
 const OCCIPITAL = ['lateraloccipital'];
 
+// The same mapping on the medial panel. The paracentral lobule straddles the frontal and
+// parietal lobes (precentral and postcentral extensions), so it is lit for neither. The
+// temporal lobe is not asked here: on this panel it is only a sliver (parahippocampal,
+// entorhinal, fusiform), nearly identical to the parahippocampal gyrus question.
+const FRONTAL_MEDIAL = ['superiorfrontal', 'medialorbitofrontal'];
+const PARIETAL_MEDIAL = ['precuneus', 'superiorparietal'];
+const OCCIPITAL_MEDIAL = ['cuneus', 'lingual', 'pericalcarine'];
+
 const LOBES: Structure[] = [
   { id: 'frontal-lobe', name: 'frontal lobe', aliases: ['frontal'], view: 'lateral', parcels: FRONTAL },
   { id: 'parietal-lobe', name: 'parietal lobe', aliases: ['parietal'], view: 'lateral', parcels: PARIETAL },
   { id: 'temporal-lobe', name: 'temporal lobe', aliases: ['temporal'], view: 'lateral', parcels: TEMPORAL },
   { id: 'occipital-lobe', name: 'occipital lobe', aliases: ['occipital'], view: 'lateral', parcels: OCCIPITAL },
+  { id: 'frontal-lobe-medial', name: 'frontal lobe', aliases: ['frontal'], view: 'medial', parcels: FRONTAL_MEDIAL },
+  { id: 'parietal-lobe-medial', name: 'parietal lobe', aliases: ['parietal'], view: 'medial', parcels: PARIETAL_MEDIAL },
+  { id: 'occipital-lobe-medial', name: 'occipital lobe', aliases: ['occipital'], view: 'medial', parcels: OCCIPITAL_MEDIAL },
   { id: 'cerebellum', name: 'cerebellum', aliases: [], view: 'sagittal', parcels: ['cerebellum-cortex', 'cerebellum-white-matter'] },
   { id: 'brainstem', name: 'brainstem', aliases: ['brain stem'], view: 'sagittal', parcels: ['brain-stem'] },
   { id: 'corpus-callosum', name: 'corpus callosum', aliases: [], view: 'sagittal', parcels: ['cc_anterior', 'cc_mid_anterior', 'cc_central', 'cc_mid_posterior', 'cc_posterior'] },
@@ -72,6 +83,7 @@ const GYRI: Structure[] = [
   { id: 'middle-temporal-gyrus', name: 'middle temporal gyrus', aliases: ['middle temporal'], view: 'lateral', parcels: ['middletemporal'] },
   { id: 'inferior-temporal-gyrus', name: 'inferior temporal gyrus', aliases: ['inferior temporal'], view: 'lateral', parcels: ['inferiortemporal'] },
   { id: 'lateral-occipital-cortex', name: 'lateral occipital cortex', aliases: ['lateral occipital'], view: 'lateral', parcels: ['lateraloccipital'] },
+  { id: 'lateral-orbitofrontal-cortex', name: 'lateral orbitofrontal cortex', aliases: ['lateral orbitofrontal'], view: 'lateral', parcels: ['lateralorbitofrontal'] },
   // medial surface, right hemisphere
   { id: 'superior-frontal-gyrus', name: 'superior frontal gyrus', aliases: ['superior frontal'], view: 'medial', parcels: ['superiorfrontal'] },
   { id: 'paracentral-lobule', name: 'paracentral lobule', aliases: ['paracentral'], view: 'medial', parcels: ['paracentral'] },
@@ -89,6 +101,70 @@ const GYRI: Structure[] = [
   },
   { id: 'lingual-gyrus', name: 'lingual gyrus', aliases: ['lingual'], view: 'medial', parcels: ['lingual'] },
   { id: 'parahippocampal-gyrus', name: 'parahippocampal gyrus', aliases: ['parahippocampal'], view: 'medial', parcels: ['parahippocampal'] },
+  { id: 'medial-orbitofrontal-cortex', name: 'medial orbitofrontal cortex', aliases: ['medial orbitofrontal'], view: 'medial', parcels: ['medialorbitofrontal'] },
+  // Destrieux (inflated surface): regions the Desikan-Killiany atlas does not delineate.
+  { id: 'angular-gyrus', name: 'angular gyrus', aliases: ['angular'], view: 'inflatedLateral', parcels: ['G_pariet_inf-Angular'] },
+  {
+    id: 'transverse-temporal-gyrus', name: 'transverse temporal gyrus', aliases: ["heschl's gyrus", 'heschl gyrus', 'transverse temporal gyri', 'transverse gyrus of heschl'], view: 'inflatedLateral', parcels: ['G_temp_sup-G_T_transv'],
+    related: [{ answer: 'primary auditory cortex', hint: 'that’s its function; name the gyrus' }, { answer: 'auditory cortex', hint: 'that’s its function; name the gyrus' }, { answer: 'a1', hint: 'that’s its function; name the gyrus' }],
+  },
+  { id: 'planum-temporale', name: 'planum temporale', aliases: [], view: 'inflatedLateral', parcels: ['G_temp_sup-Plan_tempo'] },
+  { id: 'temporal-pole', name: 'temporal pole', aliases: [], view: 'inflatedLateral', parcels: ['Pole_temporal'] },
+  // (The occipital pole is left out: on this panel it is only a thin edge.)
+  { id: 'insula', name: 'insula', aliases: ['insular cortex', 'insular lobe', 'island of reil'], view: 'inflatedLateral', parcels: ['G_insular_short', 'G_Ins_lg_and_S_cent_ins'] },
+  { id: 'gyrus-rectus', name: 'gyrus rectus', aliases: ['straight gyrus'], view: 'inflatedMedial', parcels: ['G_rectus'] },
+];
+
+// Destrieux sulci. Parcel names are the atlas's own (Destrieux et al. 2010).
+const SULCI: Structure[] = [
+  // inflated lateral surface, left hemisphere
+  { id: 'central-sulcus', name: 'central sulcus', aliases: ['central fissure', 'rolandic fissure', 'fissure of rolando', 'sulcus of rolando'], view: 'inflatedLateral', parcels: ['S_central'] },
+  {
+    id: 'lateral-sulcus', name: 'lateral sulcus', aliases: ['lateral fissure', 'sylvian fissure', 'sylvian sulcus', 'fissure of sylvius'], view: 'inflatedLateral',
+    // posterior ramus plus the anterior horizontal and vertical rami
+    parcels: ['Lat_Fis-post', 'Lat_Fis-ant-Horizont', 'Lat_Fis-ant-Vertical'],
+  },
+  { id: 'precentral-sulcus', name: 'precentral sulcus', aliases: [], view: 'inflatedLateral', parcels: ['S_precentral-sup-part', 'S_precentral-inf-part'] },
+  { id: 'postcentral-sulcus', name: 'postcentral sulcus', aliases: [], view: 'inflatedLateral', parcels: ['S_postcentral'] },
+  { id: 'superior-frontal-sulcus', name: 'superior frontal sulcus', aliases: [], view: 'inflatedLateral', parcels: ['S_front_sup'] },
+  { id: 'inferior-frontal-sulcus', name: 'inferior frontal sulcus', aliases: [], view: 'inflatedLateral', parcels: ['S_front_inf'] },
+  { id: 'superior-temporal-sulcus', name: 'superior temporal sulcus', aliases: [], view: 'inflatedLateral', parcels: ['S_temporal_sup'] },
+  { id: 'inferior-temporal-sulcus', name: 'inferior temporal sulcus', aliases: [], view: 'inflatedLateral', parcels: ['S_temporal_inf'] },
+  // Destrieux groups the transverse parietal sulci with the intraparietal sulcus.
+  { id: 'intraparietal-sulcus', name: 'intraparietal sulcus', aliases: ['interparietal sulcus'], view: 'inflatedLateral', parcels: ['S_intrapariet_and_P_trans'] },
+  {
+    id: 'circular-sulcus', name: 'circular sulcus of the insula', aliases: ['circular sulcus', 'circular insular sulcus', 'limiting sulcus', 'limiting sulcus of the insula'], view: 'inflatedLateral',
+    parcels: ['S_circular_insula_ant', 'S_circular_insula_inf', 'S_circular_insula_sup'],
+  },
+  // inflated medial surface, right hemisphere
+  {
+    id: 'calcarine-sulcus', name: 'calcarine sulcus', aliases: ['calcarine fissure'], view: 'inflatedMedial', parcels: ['S_calcarine'],
+    related: [{ answer: 'pericalcarine cortex', hint: 'that’s the cortex around it; name the sulcus' }],
+  },
+  { id: 'parieto-occipital-sulcus', name: 'parieto-occipital sulcus', aliases: ['parieto-occipital fissure', 'parietooccipital sulcus'], view: 'inflatedMedial', parcels: ['S_parieto_occipital'] },
+  { id: 'callosal-sulcus', name: 'callosal sulcus', aliases: ['pericallosal sulcus', 'sulcus of the corpus callosum'], view: 'inflatedMedial', parcels: ['S_pericallosal'] },
+  {
+    id: 'marginal-sulcus', name: 'marginal sulcus', aliases: ['marginal ramus', 'marginal branch', 'pars marginalis', 'marginal ramus of the cingulate sulcus', 'marginal branch of the cingulate sulcus'], view: 'inflatedMedial', parcels: ['S_cingul-Marginalis'],
+    related: [{ answer: 'cingulate sulcus', hint: 'right sulcus; which part of it?' }],
+  },
+  { id: 'subparietal-sulcus', name: 'subparietal sulcus', aliases: [], view: 'inflatedMedial', parcels: ['S_subparietal'] },
+];
+
+// TRACULA tracts, both hemispheres lit together.
+const both = (id: string) => [`${id}-left`, `${id}-right`];
+const TRACTS: Structure[] = [
+  { id: 'forceps-major', name: 'forceps major', aliases: ['occipital forceps', 'posterior forceps'], view: 'tractAxialB', parcels: ['forceps-major'] },
+  { id: 'forceps-minor', name: 'forceps minor', aliases: ['frontal forceps', 'anterior forceps'], view: 'tractAxialB', parcels: ['forceps-minor'] },
+  { id: 'anterior-thalamic-radiation', name: 'anterior thalamic radiation', aliases: ['anterior thalamic radiations'], view: 'tractAxialB', parcels: both('anterior-thalamic-radiation') },
+  { id: 'corticospinal-tract', name: 'corticospinal tract', aliases: ['pyramidal tract', 'corticospinal tracts'], view: 'tractCoronal', parcels: both('corticospinal-tract') },
+  { id: 'cingulum', name: 'cingulum', aliases: ['cingulum bundle', 'dorsal cingulum'], view: 'tractCoronal', parcels: both('cingulum-cingulate-gyrus') },
+  {
+    id: 'parahippocampal-cingulum', name: 'parahippocampal cingulum', aliases: ['hippocampal cingulum', 'ventral cingulum', 'cingulum hippocampal part'], view: 'tractCoronal', parcels: both('cingulum-hippocampus'),
+    related: [{ answer: 'cingulum', hint: 'right bundle; which part of it?' }, { answer: 'cingulum bundle', hint: 'right bundle; which part of it?' }],
+  },
+  { id: 'superior-longitudinal-fasciculus', name: 'superior longitudinal fasciculus', aliases: [], view: 'tractCoronal', parcels: both('superior-longitudinal-fasciculus') },
+  { id: 'inferior-longitudinal-fasciculus', name: 'inferior longitudinal fasciculus', aliases: [], view: 'tractAxialA', parcels: both('inferior-longitudinal-fasciculus') },
+  { id: 'uncinate-fasciculus', name: 'uncinate fasciculus', aliases: ['uncinate'], view: 'tractAxialA', parcels: both('uncinate-fasciculus') },
 ];
 
 const DEEP: Structure[] = [
@@ -114,10 +190,12 @@ const DEEP: Structure[] = [
 export const DECKS: Record<DeckId, Deck> = {
   lobes: { id: 'lobes', label: 'lobes', structures: LOBES },
   gyri: { id: 'gyri', label: 'gyri', structures: GYRI },
+  sulci: { id: 'sulci', label: 'sulci', structures: SULCI },
   deep: { id: 'deep', label: 'deep', structures: DEEP },
+  tracts: { id: 'tracts', label: 'tracts', structures: TRACTS },
 };
 
-export const DECK_ORDER: readonly DeckId[] = ['lobes', 'gyri', 'deep'];
+export const DECK_ORDER: readonly DeckId[] = ['lobes', 'gyri', 'sulci', 'deep', 'tracts'];
 
 /**
  * Progress is tracked per anatomical structure, not per deck entry: the cerebellum asked in

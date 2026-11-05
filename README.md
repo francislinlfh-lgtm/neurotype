@@ -11,15 +11,18 @@ A keyboard-first neuroanatomy game. One brain structure is highlighted; type its
   combo that multiplies points. See [Rush](#rush).
 
 Practice and Recall run as a 60-second session or a 10-question session. Rush is always 60
-seconds. Every mode uses one of three decks:
+seconds. Every mode uses one of five decks (74 questions in all):
 
 | deck  | structures | views |
 | ----- | ---------- | ----- |
-| lobes | frontal, parietal, temporal and occipital lobes; cerebellum; brainstem; corpus callosum | lateral surface, midsagittal section |
-| gyri  | precentral, postcentral, middle frontal, superior frontal, supramarginal, superior/middle/inferior temporal, lingual and parahippocampal gyri; pars opercularis, triangularis and orbitalis; superior parietal lobule; paracentral lobule; cingulate gyrus; precuneus; cuneus; pericalcarine and lateral occipital cortex | lateral surface (left hemisphere), medial surface (right hemisphere) |
+| lobes | frontal, parietal, temporal and occipital lobes (lateral); frontal, parietal and occipital lobes (medial); cerebellum; brainstem; corpus callosum | lateral and medial surfaces, midsagittal section |
+| gyri  | precentral, postcentral, middle frontal, superior frontal, supramarginal, angular, superior/middle/inferior temporal, transverse temporal (Heschl's), lingual, parahippocampal gyri and gyrus rectus; pars opercularis, triangularis and orbitalis; superior parietal and paracentral lobules; cingulate gyrus; precuneus; cuneus; insula; planum temporale; temporal pole; pericalcarine, lateral occipital, and lateral and medial orbitofrontal cortex | lateral and medial surfaces; inflated lateral and medial surfaces |
+| sulci | central, lateral (Sylvian), precentral, postcentral, superior and inferior frontal, superior and inferior temporal, intraparietal, calcarine, parieto-occipital, callosal, marginal and subparietal sulci; circular sulcus of the insula | inflated lateral and medial surfaces |
 | deep  | thalamus, caudate nucleus, putamen, globus pallidus, hippocampus, amygdala, lateral, third and fourth ventricles; brainstem; cerebellum; corpus callosum | coronal and midsagittal sections |
+| tracts | forceps major and minor, anterior thalamic radiation, corticospinal tract, cingulum, parahippocampal cingulum, superior and inferior longitudinal fasciculi, uncinate fasciculus | axial and coronal sections |
 
-Anterior faces left on every lateral, medial and sagittal figure.
+Anterior faces left on every lateral, medial and sagittal figure, and up on axial sections.
+Lateral figures show the left hemisphere; medial figures the right.
 
 ## Keys
 
@@ -50,9 +53,10 @@ Vercel, Cloudflare Pages, GitHub Pages, S3). There is no backend; progress lives
 
 ## Anatomical accuracy
 
-Figures come from the ggseg 2D atlases: the Desikan-Killiany (DK) cortical parcellation and the
-FreeSurfer `aseg` segmentation (MIT licensed; see [ATTRIBUTION.md](ATTRIBUTION.md)). The atlas
-boundaries are used exactly as published. Every highlight is a union of whole atlas regions,
+Figures come from the ggseg 2D atlases: the Desikan-Killiany (DK) cortical parcellation, the
+Destrieux parcellation of gyri and sulci, the FreeSurfer `aseg` segmentation and the TRACULA
+white-matter tracts (all MIT-licensed packages; see [ATTRIBUTION.md](ATTRIBUTION.md)). The
+atlas boundaries are used exactly as published. Every highlight is a union of whole atlas regions,
 listed by atlas id in [`src/anatomy/structures.ts`](src/anatomy/structures.ts).
 
 How the label-to-highlight mapping is checked:
@@ -67,16 +71,27 @@ Known limits, stated plainly:
 
 - The ggseg figures are **schematic 2D projections**, not photographs or MRI slices. Regions are
   drawn with small gaps between them.
-- The lateral panel shows the insula and transverse temporal gyrus as if exposed, as the atlas
-  does. On a real brain they are hidden in the lateral sulcus, so neither is ever asked. They
-  appear only as muted context.
-- DK has no single "inferior frontal gyrus" or "angular gyrus" region. The game asks for the
-  three pars, which DK does delineate, and does not ask about inferior parietal cortex.
+- The DK lateral panel shows the insula and transverse temporal gyrus as if exposed. On a real
+  brain they are hidden in the lateral sulcus, so they are never asked on that panel.
+- The Destrieux figures are drawn on the **inflated** cortical surface, and the caption says
+  so. Sulci appear as bands rather than folds, and the insula, Heschl's gyrus and planum
+  temporale are visible. That is the representation in which the insula and Heschl's gyrus are
+  asked.
+- DK has no single "inferior frontal gyrus" or "angular gyrus" region. On DK figures the game
+  asks for the three pars, and the angular gyrus comes from Destrieux instead.
+- Destrieux groups the transverse parietal sulci with the intraparietal sulcus. The game calls
+  that region the intraparietal sulcus. It has no separate cingulate-sulcus region, so only its
+  marginal ramus is asked.
+- The tracts are cross-sections of TRACULA's pathways at three slice positions. The two
+  cingulum questions are small targets.
+- Some regions are left out because the highlight would be too small to identify fairly: the
+  temporal lobe on the medial panel (a sliver almost identical to the parahippocampal gyrus) and
+  the occipital pole.
 - "Pericalcarine cortex" is the DK name for the cortex lining the calcarine sulcus. Functional
   names ("primary visual cortex", "primary motor cortex", "Broca's area") get a hint, not a
   penalty, because they don't map exactly onto atlas regions.
-- Lobes follow FreeSurfer's DK lobe mapping. Only lateral-surface regions are used, so the lobe
-  questions never depend on contested medial assignments such as the paracentral lobule.
+- Lobes follow FreeSurfer's DK lobe mapping. On the medial surface, the paracentral lobule,
+  which straddles the frontal and parietal lobes, is lit for neither.
 
 ## Scoring
 
@@ -95,8 +110,10 @@ Known limits, stated plainly:
 - avg correct time = mean time from the question appearing to the correct answer. Paused time
   is excluded.
 - A misspelling is accepted when it is within 1 edit (2 for names of 13+ characters) of the
-  target and strictly closer to the target than to any other structure. Names under 6
-  characters, and names with digits, must be exact.
+  target and strictly closer to the target than to any other structure. The allowance is also
+  capped below the distance to the nearest other name: "forceps major" and "forceps minor" are
+  two edits apart, so each tolerates only one. Names under 6 characters, and names with digits,
+  must be exact.
 
 Personal bests are kept per mode, deck and length: wpm for practice, identified count for 60s
 recall, accuracy then speed for 10-question recall, and score (plus longest combo) for rush.
@@ -149,7 +166,8 @@ Recall.
 
 ```
 src/
-  anatomy/   atlas.generated.ts (geometry), views.ts (panels), structures.ts (names, aliases, parcels, decks)
+  anatomy/   atlas.generated.ts (DK + aseg geometry), atlas-extra.generated.ts (Destrieux + TRACULA),
+             views.ts (panels), structures.ts (names, aliases, parcels, decks)
   viz/       BrainView.tsx — draws a panel and lights parcels
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
              scoring.ts (summaries), useGame.ts (clocks, reveal timer, auto-pause)
@@ -171,4 +189,16 @@ dropped instead of double-counting.
 git clone https://github.com/ggsegverse/python-ggseg /tmp/python-ggseg
 git -C /tmp/python-ggseg checkout c68bfc628d08e941cb96a1121ec3fd44057031ff
 npm run atlas -- /tmp/python-ggseg
+```
+
+Destrieux and TRACULA ship as R data, so there is one extra conversion step. It needs Python
+and the pure-Python `rdata` reader, not R:
+
+```bash
+curl -L -o /tmp/fs.rda https://raw.githubusercontent.com/ggsegverse/ggsegFreeSurfer/82d71b9235c3929fef6f71426ccdd7fc4ae5295f/R/sysdata.rda
+curl -L -o /tmp/tracula.rda https://raw.githubusercontent.com/ggsegverse/ggsegTracula/a31b2300145609a104bd4f1aab543148e5c95cd4/data/tracula.rda
+python -m venv /tmp/venv && /tmp/venv/bin/pip install rdata
+/tmp/venv/bin/python scripts/extract_ggseg_rda.py /tmp/fs.rda .destrieux /tmp/destrieux.json
+/tmp/venv/bin/python scripts/extract_ggseg_rda.py /tmp/tracula.rda tracula /tmp/tracula.json
+node scripts/build-atlas-extra.mjs /tmp/destrieux.json /tmp/tracula.json
 ```

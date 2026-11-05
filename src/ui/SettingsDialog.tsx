@@ -84,10 +84,11 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
             <a className="text-text underline decoration-dim underline-offset-2 hover:decoration-text" href="https://github.com/ggsegverse/python-ggseg" target="_blank" rel="noreferrer">
               ggseg
             </a>{' '}
-            2D atlases: the Desikan-Killiany cortical parcellation (lateral and medial surfaces) and the FreeSurfer aseg segmentation
-            (coronal and midsagittal sections). The shapes are simplified 2D projections rather than photographs, and region
-            boundaries are the atlas’s own, unedited. A highlighted structure is always a union of whole atlas regions; lobes follow
-            FreeSurfer’s Desikan-Killiany lobe mapping.
+            2D atlases: the Desikan-Killiany cortical parcellation (lateral and medial surfaces), the Destrieux parcellation of gyri
+            and sulci (inflated surfaces), the FreeSurfer aseg segmentation (coronal and midsagittal sections) and the TRACULA
+            white-matter tracts (axial and coronal sections). The shapes are simplified 2D projections rather than photographs, and
+            region boundaries are the atlas’s own, unedited. A highlighted structure is always a union of whole atlas regions; lobes
+            follow FreeSurfer’s Desikan-Killiany lobe mapping.
           </p>
           <ul className="mt-3 mb-0 list-none space-y-2 p-0 text-xs">
             <li>
@@ -103,16 +104,30 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
               <i>Neuron</i> 33(3):341–355.
             </li>
             <li>
-              Atlas path data © 2021 ggseg – LCBC – University of Oslo,{' '}
-              <a className="text-text underline decoration-dim underline-offset-2 hover:decoration-text" href="./licenses/ggseg-MIT.txt" target="_blank" rel="noreferrer">
-                MIT License
-              </a>
-              .
+              Destrieux C, Fischl B, Dale A, Halgren E (2010). Automatic parcellation of human cortical gyri and sulci using standard
+              anatomical nomenclature. <i>NeuroImage</i> 53(1):1–15.
+            </li>
+            <li>
+              Yendiki A et al. (2011). Automated probabilistic reconstruction of white-matter pathways in health and disease using an
+              atlas of the underlying anatomy. <i>Front Neuroinform</i> 5:23.
+            </li>
+            <li>
+              Atlas path data, MIT License: © 2021 ggseg – LCBC – University of Oslo (<License href="./licenses/ggseg-MIT.txt" />); © 2025
+              ggsegFreeSurfer authors (<License href="./licenses/ggsegFreeSurfer-MIT.txt" />); © 2020 Athanasia Monika Mowinckel,
+              ggsegTracula (<License href="./licenses/ggsegTracula-MIT.txt" />).
             </li>
           </ul>
         </section>
       </div>
     </dialog>
+  );
+}
+
+function License({ href }: { href: string }) {
+  return (
+    <a className="text-text underline decoration-dim underline-offset-2 hover:decoration-text" href={href} target="_blank" rel="noreferrer">
+      license
+    </a>
   );
 }
 

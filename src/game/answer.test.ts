@@ -76,3 +76,36 @@ describe('judge', () => {
     expect(judge('primary motor cortex', S('postcentral-gyrus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
   });
 });
+
+describe('judge: sulci and tracts', () => {
+  it('accepts classic eponyms', () => {
+    expect(judge('Sylvian fissure', S('lateral-sulcus'), CATALOG).kind).toBe('correct');
+    expect(judge('fissure of Rolando', S('central-sulcus'), CATALOG).kind).toBe('correct');
+    expect(judge("Heschl's gyrus", S('transverse-temporal-gyrus'), CATALOG).kind).toBe('correct');
+    expect(judge('pyramidal tract', S('corticospinal-tract'), CATALOG).kind).toBe('correct');
+  });
+
+  it('a gyrus is not its neighbouring sulcus', () => {
+    expect(judge('precentral gyrus', S('precentral-sulcus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+    expect(judge('superior temporal gyrus', S('superior-temporal-sulcus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+  });
+
+  it('the cortex and the sulcus it lines point at each other with hints', () => {
+    expect(judge('calcarine sulcus', S('pericalcarine-cortex'), CATALOG).kind).toBe('related');
+    expect(judge('pericalcarine cortex', S('calcarine-sulcus'), CATALOG).kind).toBe('related');
+  });
+
+  it('naming the whole cingulum for its parahippocampal part earns a hint, not a miss', () => {
+    expect(judge('cingulum', S('parahippocampal-cingulum'), CATALOG).kind).toBe('related');
+    expect(judge('cingulum', S('cingulum'), CATALOG).kind).toBe('correct');
+    expect(judge('parahippocampal cingulum', S('cingulum'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+  });
+
+  it('forceps major and minor are two edits apart, so each tolerates only one', () => {
+    expect(judge('forceps majr', S('forceps-major'), CATALOG).kind).toBe('correct');
+    expect(judge('forceps mnor', S('forceps-minor'), CATALOG).kind).toBe('correct');
+    // equally close to both: never credited
+    expect(judge('forceps mijor', S('forceps-major'), CATALOG).kind).toBe('wrong');
+    expect(judge('forceps minor', S('forceps-major'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+  });
+});

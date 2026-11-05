@@ -55,7 +55,9 @@ export function Feedback({ state, best = null }: { state: State; best?: string |
   } else if (state.status === 'ready' && rush) {
     content = (
       <span className="text-dim">
-        name as many as you can in 60s · streaks multiply points{best ? <> · best <span className="text-sub">{best}</span></> : null}
+        {/* One line on every screen: the streak rule is dropped on narrow ones. */}
+        name as many as you can in 60s<span className="hidden sm:inline"> · streaks multiply points</span>
+        {best ? <> · best <span className="text-sub">{best}</span></> : null}
       </span>
     );
   } else if (state.status === 'ready' && state.config.mode === 'practice') {
