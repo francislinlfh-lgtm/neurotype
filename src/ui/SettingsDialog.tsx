@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { Settings } from '../storage/progress';
+
+interface Props {
+  open: boolean;
+  settings: Settings;
+  onChange: (s: Settings) => void;
+  onReset: () => void;
+  onClose: () => void;
+}
+
+export function SettingsDialog({ open, settings, onChange, onReset, onClose }: Props) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const [confirming, setConfirming] = useState(false);
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
+    if (!open) setConfirming(false);
+  }, [open]);
+
+  return (
+    <dialog
+      ref={ref}
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onMouseDown={(e) => {
+        if (e.target === ref.current) onClose(); // click on the backdrop
+      }}
+      className="m-auto max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-dim/50 bg-raised p-0 text-text backdrop:bg-black/60"
+      aria-labelledby="settings-title"
+    >
+      <div className="p-6 sm:p-7">
+        <div className="flex items-baseline justify-between">
+          <h2 id="settings-title" className="m-0 text-base font-normal">
+            settings
+          </h2>
+          <button type="button" onClick={onClose} className="text-sm text-sub hover:text-text">
+            esc
+          </button>
+        </div>
+
+        <Row
+          title="adaptive order"
+          body="Regions you miss in recall come up more often, in both modes. Applies from the next session."
+        >
+          <button
+            type="button"
+            aria-pressed={settings.adaptive}
+            onClick={() => onChange({ ...settings, adaptive: !settings.adaptive })}
+            className={`min-w-14 rounded px-3 py-1 text-sm ${settings.adaptive ? 'bg-accent/15 text-accent' : 'bg-bg text-sub'}`}
+          >
+            {settings.adaptive ? 'on' : 'off'}
+          </button>
+        </Row>
+
+        <Row title="local progress" body="Per-region stats and personal bests live only in this browser.">
+          <button
+            type="button"
+            onClick={() => {
+              if (confirming) {
+                onReset();
+                setConfirming(false);
+              } else setConfirming(true);
+            }}
+            onBlur={() => setConfirming(false)}
+            className={`rounded px-3 py-1 text-sm ${confirming ? 'bg-error/15 text-error' : 'bg-bg text-sub hover:text-text'}`}
+          >
+            {confirming ? 'confirm reset' : 'reset'}
+          </button>
+        </Row>
+
+        <section className="mt-7 border-t border-dim/40 pt-5 text-xs leading-relaxed text-sub" aria-labelledby="sources-title">
+          <h3 id="sources-title" className="m-0 mb-2 text-sm font-normal text-text">
+            sources
+          </h3>
+          <p className="m-0">
+            Every figure is drawn from the{' '}
+            <a className="text-text underline decoration-dim underline-offset-2 hover:decoration-text" href="https://github.com/ggsegverse/python-ggseg" target="_blank" rel="noreferrer">
+              ggseg
+            </a>{' '}
+            2D atlases: the Desikan-Killiany cortical parcellation (lateral and medial surfaces) and the FreeSurfer aseg segmentation
+            (coronal and midsagittal sections). The shapes are simplified 2D projections rather than photographs, and region
+            boundaries are the atlas’s own, unedited. A highlighted structure is always a union of whole atlas regions; lobes follow
+            FreeSurfer’s Desikan-Killiany lobe mapping.
+          </p>
+          <ul className="mt-3 mb-0 list-none space-y-2 p-0 text-xs">
+            <li>
+              Mowinckel AM, Vidal-Piñeiro D (2020). Visualization of brain statistics with R packages ggseg and ggseg3d.{' '}
+              <i>Adv Methods Pract Psychol Sci</i> 3(4):466–483.
+            </li>
+            <li>
+              Desikan RS et al. (2006). An automated labeling system for subdividing the human cerebral cortex on MRI scans into gyral
+              based regions of interest. <i>NeuroImage</i> 31(3):968–980.
+            </li>
+            <li>
+              Fischl B et al. (2002). Whole brain segmentation: automated labeling of neuroanatomical structures in the human brain.{' '}
+              <i>Neuron</i> 33(3):341–355.
+            </li>
+            <li>
+              Atlas path data © 2021 ggseg – LCBC – University of Oslo,{' '}
+              <a className="text-text underline decoration-dim underline-offset-2 hover:decoration-text" href="./licenses/ggseg-MIT.txt" target="_blank" rel="noreferrer">
+                MIT License
+              </a>
+              .
+            </li>
+          </ul>
+        </section>
+      </div>
+    </dialog>
+  );
+}
+
+function Row({ title, body, children }: { title: string; body: string; children: ReactNode }) {
+  return (
+    <div className="mt-6 flex items-start justify-between gap-6">
+      <div>
+        <div className="text-sm">{title}</div>
+        <p className="m-0 mt-1 text-xs leading-relaxed text-sub">{body}</p>
+      </div>
+      <div className="shrink-0">{children}</div>
+    </div>
+  );
+}

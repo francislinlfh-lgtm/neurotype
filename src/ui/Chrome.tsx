@@ -1,0 +1,93 @@
+import type { ReactNode } from 'react';
+import { DECK_ORDER, DECKS, type DeckId } from '../anatomy/structures';
+import { LENGTHS, type Config, type LengthId, type Mode } from '../game/types';
+
+const MODES: { id: Mode; label: string; title: string }[] = [
+  { id: 'practice', label: 'practice', title: 'the name is shown; type it' },
+  { id: 'recall', label: 'recall', title: 'name the highlighted structure from memory' },
+];
+
+const DECK_TITLES: Record<DeckId, string> = {
+  lobes: 'lobes, cerebellum, brainstem, corpus callosum',
+  gyri: 'gyri and cortical regions, lateral and medial surfaces',
+  deep: 'deep grey matter and ventricles, coronal and midsagittal sections',
+};
+
+const LENGTH_ORDER: LengthId[] = ['time60', 'count10'];
+
+function Opt({ active, onClick, children, title }: { active: boolean; onClick: () => void; children: ReactNode; title?: string }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-pressed={active}
+      className={`rounded px-1.5 py-1 transition-colors ${active ? 'text-accent' : 'text-sub hover:text-text'}`}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function Header({ config, onConfig, onSettings, quiet }: { config: Config; onConfig: (c: Config) => void; onSettings: () => void; quiet: boolean }) {
+  return (
+    <header className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 transition-opacity duration-300 ${quiet ? 'opacity-25 hover:opacity-100 focus-within:opacity-100' : ''}`}>
+      <div className="flex items-center gap-2.5 select-none" aria-label="neurotype">
+        <span className="mt-1 inline-block h-[5px] w-4 rounded-full bg-accent max-[359px]:hidden" aria-hidden />
+        <span className="text-[1.3rem] leading-none tracking-tight text-text sm:text-[1.55rem]">neurotype</span>
+      </div>
+      <nav className="flex items-center gap-0.5 text-[0.9rem] sm:gap-3 sm:text-[0.95rem]" aria-label="mode">
+        {MODES.map((m) => (
+          <Opt key={m.id} active={config.mode === m.id} title={m.title} onClick={() => onConfig({ ...config, mode: m.id })}>
+            {m.label}
+          </Opt>
+        ))}
+        <button type="button" onClick={onSettings} aria-label="settings" title="settings" className="ml-1 rounded p-1.5 text-sub transition-colors hover:text-text">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+            <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+            <circle cx="16" cy="7" r="2" />
+            <circle cx="10" cy="17" r="2" />
+          </svg>
+        </button>
+      </nav>
+    </header>
+  );
+}
+
+export function ConfigBar({ config, onConfig, quiet }: { config: Config; onConfig: (c: Config) => void; quiet: boolean }) {
+  return (
+    <div className={`flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-sm transition-opacity duration-300 ${quiet ? 'opacity-0 hover:opacity-100 focus-within:opacity-100' : ''}`} aria-label="session options">
+      {DECK_ORDER.map((d) => (
+        <Opt key={d} active={config.deck === d} title={DECK_TITLES[d]} onClick={() => onConfig({ ...config, deck: d })}>
+          {DECKS[d].label}
+        </Opt>
+      ))}
+      <span className="mx-3 h-4 w-px bg-dim" aria-hidden />
+      {LENGTH_ORDER.map((l) => (
+        <Opt key={l} active={config.length === l} onClick={() => onConfig({ ...config, length: l })}>
+          {l === 'count10' ? '10 questions' : LENGTHS[l].label}
+        </Opt>
+      ))}
+    </div>
+  );
+}
+
+function Key({ children }: { children: ReactNode }) {
+  return <kbd className="rounded bg-raised px-1.5 py-0.5 font-mono text-[0.7rem] text-sub">{children}</kbd>;
+}
+
+export function Footer({ onSources, quiet }: { onSources: () => void; quiet: boolean }) {
+  return (
+    <footer className={`flex flex-col items-center gap-3 text-xs text-dim transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`}>
+      <div className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:[@media(pointer:fine)]:flex">
+        <span><Key>enter</Key> submit</span>
+        <span><Key>shift</Key> + <Key>enter</Key> skip</span>
+        <span><Key>esc</Key> pause</span>
+        <span><Key>tab</Key> + <Key>enter</Key> restart</span>
+      </div>
+      <button type="button" onClick={onSources} className="text-dim transition-colors hover:text-sub">
+        atlas: ggseg · desikan-killiany · freesurfer aseg
+      </button>
+    </footer>
+  );
+}

@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "@fontsource/dm-mono/400.css";
+@import "@fontsource/dm-mono/500.css";
+
+@theme {
+  --color-bg: #0f1012;
+  --color-raised: #16171a;
+  --color-brain: #1a1b1f;
+  --color-parcel: #26282d;
+  --color-contour: #2c2f35;
+  --color-dim: #3b3e45;
+  --color-sub: #63676f;
+  --color-text: #d6d3cc;
+  --color-accent: #7cc5b2;
+  --color-error: #e2727c;
+  --font-mono: "DM Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  --animate-fade-in: fade-in 160ms ease-out;
+  --animate-shake: shake 260ms ease-in-out;
+  --animate-caret: caret 1s step-end infinite;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-4px); }
+  75% { transform: translateX(4px); }
+}
+
+@keyframes caret {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0; }
+}
+
+/* In a layer so Tailwind utilities (e.g. outline-none on the answer field) can override it. */
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font-family: var(--font-mono);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--color-sub);
+    outline-offset: 3px;
+    border-radius: 2px;
+  }
+}
+
+/* Brain figure. Parcels fade between muted and accent; nothing else moves. */
+.parcel {
+  fill: var(--color-parcel);
+  stroke: var(--color-bg);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  transition: fill 180ms ease-out;
+}
+.parcel[data-on="target"] { fill: var(--color-accent); }
+.parcel[data-on="revealed"] { fill: color-mix(in srgb, var(--color-accent) 55%, var(--color-parcel)); }
+.silhouette {
+  fill: var(--color-brain);
+  stroke: var(--color-contour);
+  stroke-width: 2;
+}
+.contour {
+  fill: none;
+  stroke: var(--color-contour);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+  }
+}
