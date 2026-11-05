@@ -1,5 +1,5 @@
 import { findStructure } from '../anatomy/structures';
-import type { Config, QuestionRecord } from './types';
+import { isMilestone, type Config, type QuestionRecord } from './types';
 
 export interface RegionResult {
   structureId: string;
@@ -8,12 +8,16 @@ export interface RegionResult {
   correct: number;
   firstTry: number;
   skipped: number;
+  /** Rush: times the wrong structure was named. */
+  missed: number;
   wrong: number;
-  /** Mean latency of correct answers (Recall) or completed terms (Practice), ms. */
+  /** Mean latency of correct answers (Recall/Rush) or completed terms (Practice), ms. */
   meanMs: number | null;
   /** Practice: character accuracy for this term. */
   charAccuracy: number | null;
   spelling: string[];
+  /** Rush: the wrong names given for this structure. */
+  guesses: string[];
 }
 
 export interface PracticeSummary {
@@ -43,7 +47,40 @@ export interface RecallSummary {
   regions: RegionResult[];
 }
 
-export type Summary = PracticeSummary | RecallSummary;
+export type TrailMark = 'hit' | 'miss' | 'skip';
+
+export interface RushSummary {
+  mode: 'rush';
+  /** Sum of points; every point comes from a correct identification. */
+  score: number;
+  identified: number;
+  missed: number;
+  skipped: number;
+  /** Correct / (correct + missed + skipped). Typing slips and hints are not errors. */
+  accuracy: number;
+  maxCombo: number;
+  /** Correct answers given for a structure already missed in this run (half points). */
+  recovered: number;
+  /** Unrecognised submissions: typing slips, reported separately from knowledge. */
+  slips: number;
+  meanCorrectMs: number | null;
+  durationMs: number;
+  /** The run in order, for the results trail. Milestone hits are flagged. */
+  trail: { mark: TrailMark; milestone: boolean }[];
+  regions: RegionResult[];
+}
+
+export type Summary = PracticeSummary | RecallSummary | RushSummary;
+
+/** One mark per resolved Rush question, in order. */
+export function rushTrail(records: readonly QuestionRecord[]): RushSummary['trail'] {
+  return records
+    .filter((r) => r.outcome !== 'unfinished')
+    .map((r) => ({
+      mark: r.outcome === 'correct' ? 'hit' : r.outcome === 'missed' ? 'miss' : 'skip',
+      milestone: r.outcome === 'correct' && isMilestone(r.combo ?? 0),
+    }));
+}
 
 function mean(xs: number[]): number | null {
   return xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null;
@@ -63,15 +100,46 @@ function regions(records: QuestionRecord[]): RegionResult[] {
       correct: correct.length,
       firstTry: correct.filter((r) => r.wrong === 0 && r.hints === 0).length,
       skipped: rs.filter((r) => r.outcome === 'skipped').length,
+      missed: rs.filter((r) => r.outcome === 'missed').length,
       wrong: rs.reduce((a, r) => a + r.wrong, 0),
       meanMs: mean(correct.map((r) => r.latencyMs)),
       charAccuracy: keys ? good / keys : null,
       spelling: rs.flatMap((r) => (r.spelling ? [r.spelling] : [])),
+      guesses: rs.flatMap((r) => (r.guess ? [r.guess] : [])),
     };
   });
 }
 
-export function summarize(config: Config, records: QuestionRecord[], durationMs: number): Summary {
+export function summarize(config: Config, records: QuestionRecord[], durationMs: number, run?: { maxCombo: number }): Summary {
+  if (config.mode === 'rush') {
+    const resolved = records.filter((r) => r.outcome !== 'unfinished');
+    const correct = resolved.filter((r) => r.outcome === 'correct');
+    const missed = resolved.filter((r) => r.outcome === 'missed').length;
+    const skipped = resolved.filter((r) => r.outcome === 'skipped').length;
+    const seenMiss = new Set<string>();
+    let recovered = 0;
+    for (const r of resolved) {
+      if (r.outcome !== 'correct') seenMiss.add(r.structureId);
+      else if (seenMiss.delete(r.structureId)) recovered++;
+    }
+    const denom = correct.length + missed + skipped;
+    return {
+      mode: 'rush',
+      score: resolved.reduce((a, r) => a + (r.points ?? 0), 0),
+      identified: correct.length,
+      missed,
+      skipped,
+      accuracy: denom ? correct.length / denom : 0,
+      maxCombo: run?.maxCombo ?? Math.max(0, ...resolved.map((r) => r.combo ?? 0)),
+      recovered,
+      slips: records.reduce((a, r) => a + (r.slips ?? 0), 0),
+      meanCorrectMs: mean(correct.map((r) => r.latencyMs)),
+      durationMs,
+      trail: rushTrail(resolved),
+      regions: regions(resolved),
+    };
+  }
+
   if (config.mode === 'practice') {
     const completed = records.filter((r) => r.outcome === 'correct');
     const chars =
@@ -114,9 +182,9 @@ export function splitRegions(summary: Summary): { strong: RegionResult[]; weak: 
   const weak: RegionResult[] = [];
   for (const r of summary.regions) {
     const isWeak =
-      summary.mode === 'recall'
-        ? r.skipped > 0 || r.wrong > 0 || r.correct < r.asked
-        : (r.charAccuracy !== null && r.charAccuracy < 0.9) || r.skipped > 0 || r.correct < r.asked;
+      summary.mode === 'practice'
+        ? (r.charAccuracy !== null && r.charAccuracy < 0.9) || r.skipped > 0 || r.correct < r.asked
+        : r.skipped > 0 || r.wrong > 0 || r.correct < r.asked;
     (isWeak ? weak : strong).push(r);
   }
   return { strong, weak };
@@ -124,9 +192,14 @@ export function splitRegions(summary: Summary): { strong: RegionResult[]; weak: 
 
 /** Comparable single score for personal bests. Higher is better. */
 export function bestScore(config: Config, s: Summary): { value: number; label: string } {
+  if (s.mode === 'rush') return { value: s.score, label: formatScore(s.score) };
   if (s.mode === 'practice') return { value: Math.round(s.wpm), label: `${Math.round(s.wpm)} wpm` };
   if (config.length === 'time60') return { value: s.identified * 1000 + Math.round(s.accuracy * 999), label: `${s.identified} identified` };
   // Ten questions: accuracy first, then speed.
   const speed = s.meanCorrectMs === null ? 0 : Math.max(0, 999 - Math.round(s.meanCorrectMs / 100));
   return { value: Math.round(s.accuracy * 1000) * 1000 + speed, label: `${Math.round(s.accuracy * 100)}%` };
+}
+
+export function formatScore(n: number): string {
+  return n.toLocaleString('en-US');
 }

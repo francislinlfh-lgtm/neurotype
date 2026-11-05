@@ -17,6 +17,38 @@
   --animate-fade-in: fade-in 160ms ease-out;
   --animate-shake: shake 260ms ease-in-out;
   --animate-caret: caret 1s step-end infinite;
+  /* Rush feedback: short, one-shot, never blocking input. */
+  --animate-rise: rise 560ms ease-out forwards;
+  --animate-ghost: ghost 340ms ease-out forwards;
+  --animate-pop: pop 300ms ease-out;
+  --animate-tick-in: tick-in 140ms ease-out;
+  --animate-fade-out: fade-out 800ms ease-out forwards;
+}
+
+@keyframes rise {
+  0% { opacity: 0; transform: translateY(3px); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-10px); }
+}
+
+@keyframes ghost {
+  from { opacity: 0.85; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-14px); }
+}
+
+@keyframes pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.25); color: var(--color-accent); }
+  100% { transform: scale(1); }
+}
+
+@keyframes tick-in {
+  from { width: 0; opacity: 0; }
+}
+
+@keyframes fade-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
 }
 
 @keyframes fade-in {
@@ -78,6 +110,10 @@
 }
 .parcel[data-on="target"] { fill: var(--color-accent); }
 .parcel[data-on="revealed"] { fill: color-mix(in srgb, var(--color-accent) 55%, var(--color-parcel)); }
+.parcel[data-on="missed"] { fill: color-mix(in srgb, var(--color-error) 55%, var(--color-parcel)); }
+/* Rush: the next region should land almost instantly. */
+svg.brain-fast { animation-duration: 80ms; }
+svg.brain-fast .parcel { transition-duration: 60ms; }
 .silhouette {
   fill: var(--color-brain);
   stroke: var(--color-contour);

@@ -5,6 +5,7 @@ import { LENGTHS, type Config, type LengthId, type Mode } from '../game/types';
 const MODES: { id: Mode; label: string; title: string }[] = [
   { id: 'practice', label: 'practice', title: 'the name is shown; type it' },
   { id: 'recall', label: 'recall', title: 'name the highlighted structure from memory' },
+  { id: 'rush', label: 'rush', title: '60 seconds: name as many as you can; streaks multiply points' },
 ];
 
 const DECK_TITLES: Record<DeckId, string> = {
@@ -62,12 +63,17 @@ export function ConfigBar({ config, onConfig, quiet }: { config: Config; onConfi
           {DECKS[d].label}
         </Opt>
       ))}
-      <span className="mx-3 h-4 w-px bg-dim" aria-hidden />
-      {LENGTH_ORDER.map((l) => (
-        <Opt key={l} active={config.length === l} onClick={() => onConfig({ ...config, length: l })}>
-          {l === 'count10' ? '10 questions' : LENGTHS[l].label}
-        </Opt>
-      ))}
+      {/* Rush is always 60 seconds, so it has no length choice. */}
+      {config.mode !== 'rush' && (
+        <>
+          <span className="mx-3 h-4 w-px bg-dim" aria-hidden />
+          {LENGTH_ORDER.map((l) => (
+            <Opt key={l} active={config.length === l} onClick={() => onConfig({ ...config, length: l })}>
+              {l === 'count10' ? '10 questions' : LENGTHS[l].label}
+            </Opt>
+          ))}
+        </>
+      )}
     </div>
   );
 }

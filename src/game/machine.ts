@@ -1,7 +1,7 @@
 import { findStructure, type Structure } from '../anatomy/structures';
 import { judge } from './answer';
 import { CATALOG } from './catalog';
-import { LENGTHS, type Config, type Feedback, type QuestionRecord } from './types';
+import { isMilestone, LENGTHS, multiplier, RUSH, type Config, type Feedback, type QuestionRecord } from './types';
 
 /**
  * Session state machine.
@@ -12,8 +12,8 @@ import { LENGTHS, type Config, type Feedback, type QuestionRecord } from './type
  *                                        ▼
  *                                     finished
  *
- * Inside `running`, each question is either `answering` or `revealed` (Recall only: the
- * answer is shown after a skip until `advance`).
+ * Inside `running`, each question is either `answering` or `revealed` (the answer is on
+ * screen after a Recall skip, or after a Rush miss or skip, until `advance`).
  *
  * Every question-scoped action carries the index of the question it was issued for. The
  * reducer drops actions whose index is stale or whose phase/status does not allow them,
@@ -21,6 +21,13 @@ import { LENGTHS, type Config, type Feedback, type QuestionRecord } from './type
  *
  * Time is passed in on every action (`now`, a performance.now() value) so the reducer stays
  * pure and testable. Paused time is excluded from every duration.
+ *
+ * Rush rules (see RUSH in types.ts):
+ * - one answer per region: naming the wrong structure is a miss, the combo resets, the
+ *   answer is shown for a fixed lockout, and the region comes back later for half points
+ * - text that names no structure at all is a typing slip: no penalty, fix it and resubmit
+ * - pausing swaps the region on screen for a new one and resets the combo, so a pause can
+ *   never buy thinking time
  */
 
 export type Status = 'ready' | 'running' | 'paused' | 'finished';
@@ -30,7 +37,7 @@ export interface State {
   config: Config;
   status: Status;
   phase: Phase;
-  /** Planned structure ids; may grow when a skipped structure is re-queued. */
+  /** Planned structure ids; may grow when a skipped or missed structure is re-queued. */
   order: string[];
   index: number;
   input: string;
@@ -39,15 +46,28 @@ export interface State {
   pausedTotal: number;
   /** Active ms at which the current question was shown. */
   shownAt: number;
+  /** Active ms at which the current answer was revealed. */
+  revealedAt: number;
   /** Active ms at which the session ended. */
   endedAt: number | null;
   wrong: number;
   hints: number;
+  slips: number;
   keystrokes: number;
   correctKeystrokes: number;
   feedback: Feedback | null;
   nonce: number;
   records: QuestionRecord[];
+  // Rush
+  score: number;
+  combo: number;
+  maxCombo: number;
+  /** Structures missed or skipped earlier in this run; worth less when recovered. */
+  missedIds: string[];
+  /** Last scoring event, for the score tick and the answer "ghost". */
+  gain: { points: number; name: string; nonce: number } | null;
+  milestone: { combo: number; nonce: number } | null;
+  comboLost: { combo: number; nonce: number } | null;
 }
 
 export type Action =
@@ -60,7 +80,7 @@ export type Action =
   | { type: 'resume'; now: number }
   | { type: 'tick'; now: number };
 
-/** How many questions later a skipped structure comes back (Recall). */
+/** How many questions later a skipped (or, in Rush, missed) structure comes back. */
 export const REQUEUE_GAP = 4;
 
 export function initialState(config: Config, order: string[]): State {
@@ -75,14 +95,23 @@ export function initialState(config: Config, order: string[]): State {
     pausedAt: null,
     pausedTotal: 0,
     shownAt: 0,
+    revealedAt: 0,
     endedAt: null,
     wrong: 0,
     hints: 0,
+    slips: 0,
     keystrokes: 0,
     correctKeystrokes: 0,
     feedback: null,
     nonce: 0,
     records: [],
+    score: 0,
+    combo: 0,
+    maxCombo: 0,
+    missedIds: [],
+    gain: null,
+    milestone: null,
+    comboLost: null,
   };
 }
 
@@ -102,11 +131,19 @@ export function activeMs(state: State, now: number): number {
 }
 
 export function timeLimitMs(state: State): number | null {
+  if (state.config.mode === 'rush') return RUSH.durationMs;
   return LENGTHS[state.config.length].timeMs ?? null;
 }
 
 export function questionLimit(state: State): number | null {
+  if (state.config.mode === 'rush') return null;
   return LENGTHS[state.config.length].questions ?? null;
+}
+
+/** Active ms left in the Rush miss lockout (0 when the answer can be dismissed). */
+export function lockRemaining(state: State, now: number): number {
+  if (state.config.mode !== 'rush' || state.phase !== 'revealed') return 0;
+  return Math.max(0, RUSH.missLockMs - (activeMs(state, now) - state.revealedAt));
 }
 
 function start(state: State, now: number): State {
@@ -136,33 +173,30 @@ function record(state: State, now: number, outcome: QuestionRecord['outcome'], e
   };
 }
 
-/** Close the current question and move on, or finish the session. */
-function next(state: State, now: number, rec: QuestionRecord, feedback: Feedback | null): State {
-  const records = [...state.records, rec];
+const freshQuestion = { input: '', wrong: 0, hints: 0, slips: 0, keystrokes: 0, correctKeystrokes: 0, phase: 'answering' as const };
+
+/** Move to the next question, or finish if the session is complete. */
+function moveOn(state: State, now: number, feedback: Feedback | null): State {
   const limit = questionLimit(state);
   const nextIndex = state.index + 1;
-  const done = (limit !== null && records.length >= limit) || nextIndex >= state.order.length;
-  const base: State = {
-    ...state,
-    records,
-    input: '',
-    wrong: 0,
-    hints: 0,
-    keystrokes: 0,
-    correctKeystrokes: 0,
-    phase: 'answering',
-    feedback,
-  };
-  if (done) return { ...base, status: 'finished', endedAt: activeMs(state, now) };
+  const base: State = { ...state, ...freshQuestion, feedback };
+  if ((limit !== null && state.records.length >= limit) || nextIndex >= state.order.length) {
+    return { ...base, status: 'finished', endedAt: activeMs(state, now) };
+  }
   return { ...base, index: nextIndex, shownAt: activeMs(state, now) };
+}
+
+/** Close the current question with a record and move on. */
+function next(state: State, now: number, rec: QuestionRecord, feedback: Feedback | null): State {
+  return moveOn({ ...state, records: [...state.records, rec] }, now, feedback);
 }
 
 function finishOnTime(state: State, limitMs: number): State {
   const end = limitMs;
   let records = state.records;
   // A question that was on screen when time ran out is kept only if the player touched it,
-  // so its keystrokes still count toward Practice accuracy.
-  if (state.phase === 'answering' && (state.keystrokes > 0 || state.wrong > 0 || state.hints > 0)) {
+  // so its keystrokes still count toward Practice accuracy. It is never an error.
+  if (state.phase === 'answering' && (state.keystrokes > 0 || state.wrong > 0 || state.hints > 0 || state.slips > 0)) {
     const s = currentStructure(state);
     records = [
       ...records,
@@ -171,6 +205,7 @@ function finishOnTime(state: State, limitMs: number): State {
         outcome: 'unfinished',
         wrong: state.wrong,
         hints: state.hints,
+        slips: state.slips,
         latencyMs: Math.max(0, end - state.shownAt),
         keystrokes: state.keystrokes,
         correctKeystrokes: state.correctKeystrokes,
@@ -188,7 +223,71 @@ function requeue(order: string[], index: number, id: string): string[] {
   return [...order.slice(0, at), id, ...order.slice(at)];
 }
 
+// ── Rush ───────────────────────────────────────────────────────────────────────────────
+
+function rushCorrect(state: State, now: number, s: Structure, nonce: number, spelling: string | null): State {
+  const recovered = state.missedIds.includes(s.id);
+  const combo = state.combo + 1;
+  const points = (recovered ? RUSH.recoveredBase : RUSH.base) * multiplier(combo);
+  const rec = record(state, now, 'correct', { points, combo, slips: state.slips, ...(spelling ? { spelling } : {}) });
+  const st: State = {
+    ...state,
+    nonce,
+    // Only the first comeback is discounted; after that the region is worth full points again.
+    missedIds: recovered ? state.missedIds.filter((id) => id !== s.id) : state.missedIds,
+    score: state.score + points,
+    combo,
+    maxCombo: Math.max(state.maxCombo, combo),
+    gain: { points, name: s.name, nonce },
+    milestone: isMilestone(combo) ? { combo, nonce } : state.milestone,
+  };
+  const fb: Feedback | null = spelling ? { kind: 'spelling', typed: spelling, correct: s.name, nonce } : null;
+  return next(st, now, rec, fb);
+}
+
+/** A miss (wrong structure named) or a skip: combo resets and the answer is shown. */
+function rushMiss(state: State, now: number, outcome: 'missed' | 'skipped', guess: string, nonce: number): State {
+  const s = currentStructure(state);
+  const rec = record(state, now, outcome, { wrong: outcome === 'missed' ? 1 : 0, points: 0, combo: 0, slips: state.slips, ...(guess ? { guess } : {}) });
+  return {
+    ...state,
+    nonce,
+    phase: 'revealed',
+    revealedAt: activeMs(state, now),
+    input: '',
+    feedback: { kind: 'miss', guess, nonce },
+    combo: 0,
+    comboLost: state.combo > 0 ? { combo: state.combo, nonce } : state.comboLost,
+    missedIds: state.missedIds.includes(s.id) ? state.missedIds : [...state.missedIds, s.id],
+    order: requeue(state.order, state.index, s.id),
+    records: [...state.records, rec],
+  };
+}
+
+/** Rush resume: the region seen before pausing is swapped out and the combo resets. */
+function rushResume(state: State, now: number): State {
+  if (state.phase !== 'answering') return state;
+  const s = currentStructure(state);
+  let order = requeue(state.order, state.index, s.id);
+  if (state.index + 1 >= order.length) order = [...order, s.id];
+  const nonce = state.nonce + 1;
+  return {
+    ...state,
+    ...freshQuestion,
+    order,
+    index: state.index + 1,
+    shownAt: activeMs(state, now),
+    feedback: null,
+    nonce,
+    combo: 0,
+    comboLost: state.combo > 0 ? { combo: state.combo, nonce } : state.comboLost,
+  };
+}
+
+// ── Reducer ────────────────────────────────────────────────────────────────────────────
+
 export function reducer(state: State, action: Action): State {
+  const rush = state.config.mode === 'rush';
   switch (action.type) {
     case 'reset':
       return initialState(action.config, action.order);
@@ -206,7 +305,8 @@ export function reducer(state: State, action: Action): State {
 
     case 'resume': {
       if (state.status !== 'paused' || state.pausedAt === null) return state;
-      return { ...state, status: 'running', pausedTotal: state.pausedTotal + (action.now - state.pausedAt), pausedAt: null };
+      const resumed: State = { ...state, status: 'running', pausedTotal: state.pausedTotal + (action.now - state.pausedAt), pausedAt: null };
+      return rush ? rushResume(resumed, action.now) : resumed;
     }
 
     case 'input': {
@@ -255,6 +355,23 @@ export function reducer(state: State, action: Action): State {
       }
 
       const verdict = judge(state.input, s, CATALOG);
+      const guess = state.input.trim();
+
+      if (rush) {
+        switch (verdict.kind) {
+          case 'empty':
+            return state;
+          case 'correct':
+            return rushCorrect(state, action.now, s, nonce, verdict.spelling ? verdict.typed : null);
+          case 'related':
+            return { ...state, nonce, input: '', hints: state.hints + 1, feedback: { kind: 'hint', text: verdict.hint, guess, nonce } };
+          case 'wrong':
+            if (verdict.namedOther) return rushMiss(state, action.now, 'missed', guess, nonce);
+            // Not a structure at all: a typing slip. Keep the text so it can be fixed.
+            return { ...state, nonce, slips: state.slips + 1, feedback: { kind: 'unrecognised', nonce } };
+        }
+      }
+
       switch (verdict.kind) {
         case 'empty':
           return state;
@@ -266,9 +383,9 @@ export function reducer(state: State, action: Action): State {
         // Rejected answers clear the input (retyping is faster than editing) and are echoed
         // back in the feedback line so the player can see what they tried.
         case 'related':
-          return { ...state, nonce, input: '', hints: state.hints + 1, feedback: { kind: 'hint', text: verdict.hint, guess: state.input.trim(), nonce } };
+          return { ...state, nonce, input: '', hints: state.hints + 1, feedback: { kind: 'hint', text: verdict.hint, guess, nonce } };
         case 'wrong':
-          return { ...state, nonce, input: '', wrong: state.wrong + 1, feedback: { kind: 'wrong', namedOther: verdict.namedOther, guess: state.input.trim(), nonce } };
+          return { ...state, nonce, input: '', wrong: state.wrong + 1, feedback: { kind: 'wrong', namedOther: verdict.namedOther, guess, nonce } };
       }
       return state;
     }
@@ -277,6 +394,7 @@ export function reducer(state: State, action: Action): State {
       if (action.index !== state.index || state.phase !== 'answering') return state;
       if (state.status !== 'running' && state.status !== 'ready') return state;
       const st = state.status === 'ready' ? start(state, action.now) : state;
+      if (rush) return rushMiss(st, action.now, 'skipped', '', st.nonce + 1);
       const s = currentStructure(st);
       const rec = record(st, action.now, 'skipped');
       if (st.config.mode === 'practice') return next(st, action.now, rec, null);
@@ -284,25 +402,20 @@ export function reducer(state: State, action: Action): State {
       return {
         ...st,
         phase: 'revealed',
+        revealedAt: activeMs(st, action.now),
         input: '',
         feedback: null,
         order: requeue(st.order, st.index, s.id),
-        // Stash the record; it is committed on advance so the reveal is part of this question.
+        // The record is committed now; `advance` only moves on.
         records: [...st.records, rec],
       };
     }
 
     case 'advance': {
       if (state.status !== 'running' || state.phase !== 'revealed' || action.index !== state.index) return state;
-      // The skip record was already committed; move on without adding another.
-      const records = state.records;
-      const limit = questionLimit(state);
-      const nextIndex = state.index + 1;
-      const base: State = { ...state, phase: 'answering', input: '', wrong: 0, hints: 0, keystrokes: 0, correctKeystrokes: 0, feedback: null };
-      if ((limit !== null && records.length >= limit) || nextIndex >= state.order.length) {
-        return { ...base, status: 'finished', endedAt: activeMs(state, action.now) };
-      }
-      return { ...base, index: nextIndex, shownAt: activeMs(state, action.now) };
+      // In Rush the answer stays up for the full lockout: a miss always costs time.
+      if (lockRemaining(state, action.now) > 0) return state;
+      return moveOn(state, action.now, null);
     }
   }
 }

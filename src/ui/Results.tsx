@@ -1,13 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { DECKS } from '../anatomy/structures';
-import { splitRegions, type RegionResult, type Summary } from '../game/scoring';
+import { splitRegions, type PracticeSummary, type RecallSummary, type RegionResult, type Summary } from '../game/scoring';
 import { LENGTHS, type Config } from '../game/types';
 import type { SessionOutcome } from '../storage/progress';
 import { pct, secs } from './format';
 
 interface Props {
   config: Config;
-  summary: Summary;
+  summary: PracticeSummary | RecallSummary;
   outcome: SessionOutcome;
   /** Labels of earlier sessions with the same settings, newest first. */
   previous: string[];

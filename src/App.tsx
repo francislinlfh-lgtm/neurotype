@@ -6,6 +6,7 @@ import { useGame } from './game/useGame';
 import { bestKey, clearProgress, emptyProgress, loadProgress, recordSession, saveProgress, type Progress, type SessionOutcome, type Settings } from './storage/progress';
 import { ConfigBar, Footer, Header } from './ui/Chrome';
 import { Results } from './ui/Results';
+import { RushResults } from './ui/rush/RushResults';
 import { SettingsDialog } from './ui/SettingsDialog';
 import { Stage } from './ui/Stage';
 
@@ -36,7 +37,7 @@ export function App() {
   const onFinish = useCallback(
     (s: State) => {
       const p = progressRef.current;
-      const summary = summarize(s.config, s.records, s.endedAt ?? 0);
+      const summary = summarize(s.config, s.records, s.endedAt ?? 0, { maxCombo: s.maxCombo });
       const previous = p.recent.filter((r) => bestKey(r.config) === bestKey(s.config)).map((r) => r.label);
       const outcome = recordSession(p, s.config, summary, s.records, Date.now());
       commit(outcome.progress);
@@ -130,7 +131,11 @@ export function App() {
 
       <main className="flex flex-1 flex-col items-center justify-center py-8">
         {finished ? (
-          <Results config={finished.config} summary={finished.summary} outcome={finished.outcome} previous={finished.previous} onRestart={() => doRestart()} />
+          finished.summary.mode === 'rush' ? (
+            <RushResults deck={finished.config.deck} summary={finished.summary} outcome={finished.outcome} previous={finished.previous} onRestart={() => doRestart()} />
+          ) : (
+            <Results config={finished.config} summary={finished.summary} outcome={finished.outcome} previous={finished.previous} onRestart={() => doRestart()} />
+          )
         ) : (
           <Stage
             state={state}
@@ -140,6 +145,7 @@ export function App() {
             focused={focused}
             onFocusChange={setFocused}
             onRestart={() => doRestart()}
+            best={progress.bests[bestKey(config)]?.label ?? null}
           />
         )}
       </main>

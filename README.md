@@ -6,8 +6,12 @@ A keyboard-first neuroanatomy game. One brain structure is highlighted; type its
   Measures typing speed (wpm), character accuracy and completed terms.
 - **recall**: no name is shown. Identify the structure from memory. Measures identification
   accuracy, response time, attempts, and how each region went.
+- **rush**: a 60-second continuous run. Name as many highlighted structures as you can.
+  Correct answers move to the next region instantly, and consecutive correct answers build a
+  combo that multiplies points. See [Rush](#rush).
 
-Each mode runs as a 60-second session or a 10-question session, over one of three decks:
+Practice and Recall run as a 60-second session or a 10-question session. Rush is always 60
+seconds. Every mode uses one of three decks:
 
 | deck  | structures | views |
 | ----- | ---------- | ----- |
@@ -23,7 +27,7 @@ Anterior faces left on every lateral, medial and sagittal figure.
 | --- | ------ |
 | type | starts the session (the clock waits for your first keystroke) |
 | `enter` | submit (recall), or continue after a skipped answer is shown |
-| `shift` + `enter` | skip: recall shows the answer, then asks that structure again a few questions later |
+| `shift` + `enter` | skip: recall and rush show the answer, then ask that structure again a few questions later |
 | `esc` | pause / resume (the session also pauses when the tab is hidden) |
 | `tab` + `enter` | restart |
 | any letter | brings focus back to the answer field |
@@ -36,7 +40,7 @@ are buttons.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests: state machine, answer judging, scoring, ordering, atlas mapping
+npm test           # unit tests: state machine, rush rules, answer judging, scoring, ordering, atlas mapping
 npm run build      # type-check + production build into dist/
 ```
 
@@ -95,13 +99,51 @@ Known limits, stated plainly:
   characters, and names with digits, must be exact.
 
 Personal bests are kept per mode, deck and length: wpm for practice, identified count for 60s
-recall, accuracy then speed for 10-question recall.
+recall, accuracy then speed for 10-question recall, and score (plus longest combo) for rush.
 
-**Adaptive order.** Recall results update per-structure stats. Each deck is dealt in shuffled
+**Adaptive order.** Recall and Rush results update per-structure stats. Each deck is dealt in shuffled
 "bags" in which every structure appears once, and structures missed more often than not appear
 twice. Within a bag, the order is weighted toward missed structures, so in a 10-question
 session over a larger deck they are the ones most likely to come up. The same structure never
 comes twice in a row. You can turn this off in settings.
+
+## Rush
+
+| event | what happens |
+| ----- | ------------ |
+| correct | 100 points × combo multiplier, and the next region appears at once. The answer you typed drifts up and fades as the next one lands. |
+| combo | ×1 for 1–4 in a row, ×2 from the 5th, ×3 from the 10th, ×4 from the 20th. Reaching a new multiplier (and every 10 after 20) gets a brief pop and a taller bar in the trail. |
+| wrong structure named | A miss. The combo resets, the answer is shown for 0.9 s (Enter can't skip this), and the region comes back four questions later. The first correct answer for it after that is worth 50 instead of 100. |
+| skip (`shift` + `enter`) | Same as a miss: no free skips to protect a combo. |
+| text that names no structure | A typing slip. The text stays so you can fix it, with no penalty and no combo loss. Slips are reported separately in the results. |
+| functional name ("primary motor cortex") | A hint, as in Recall. No penalty. |
+| pause (`esc`, or switching tabs) | The clock stops. On resume, a different region comes up and the combo resets, so pausing can't be used to think. |
+
+The HUD shows the countdown, accuracy, combo with its multiplier, and score. Under the figure,
+a row of short bars marks the run so far: accent for identified, red for missed, grey for
+skipped. Each answer adds one on the right.
+
+The results screen compares the run with your personal best for that deck (score and longest
+combo, both stored locally) and shows how far off you were. It lists earlier scores, shows each
+missed region as a small figure with what you typed, and focuses **play again** so Enter starts
+another run.
+
+**Why scores can't be inflated.**
+
+- Each region takes one judged answer. A repeated Enter is dropped by the state machine's
+  question-index guard.
+- Naming the wrong structure costs the combo and 0.9 s. A misspelling of a wrong structure
+  counts as naming it, so misspelt guesses can't be used to probe for free.
+- Nothing hints at a match while you type: no live highlight and no auto-submit. Either would
+  let you try names without consequence.
+- A bot that types "frontal lobe" for every region scores less than a fifth of one that answers
+  correctly at under half its speed (see `src/game/rush.test.ts`).
+
+**Speed is not knowledge.** Points come only from correct identifications and the streak.
+There is no time bonus, so a long name like "superior parietal lobule" earns the same as
+"cuneus". The fixed 60 seconds rewards fluent recall, but accuracy, misses and typing slips are
+reported separately from the score. Shorter accepted forms ("superior parietal") work as in
+Recall.
 
 ## Code layout
 
@@ -114,6 +156,7 @@ src/
   input/     TypingLine.tsx — the single input; practice letter rendering
   storage/   progress.ts — localStorage: stats, personal bests, recent sessions, settings
   ui/        header, config bar, stage, feedback, results, settings
+  ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults
 scripts/build-atlas.mjs — regenerates the atlas module from a python-ggseg checkout
 ```
 

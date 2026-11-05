@@ -29,19 +29,21 @@ export interface Progress {
   settings: Settings;
   stats: StatsMap;
   bests: Record<string, Best>;
+  /** Rush: longest combo ever, per deck (independent of the best-score run). */
+  combos: Record<string, number>;
   recent: RecentSession[];
 }
 
 export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'time60' };
 
 export function emptyProgress(): Progress {
-  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true }, stats: {}, bests: {}, recent: [] };
+  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true }, stats: {}, bests: {}, combos: {}, recent: [] };
 }
 
 function isConfig(c: unknown): c is Config {
   if (!c || typeof c !== 'object') return false;
   const x = c as Record<string, unknown>;
-  return (x.mode === 'practice' || x.mode === 'recall') && typeof x.deck === 'string' && x.deck in DECKS && (x.length === 'time60' || x.length === 'count10');
+  return (x.mode === 'practice' || x.mode === 'recall' || x.mode === 'rush') && typeof x.deck === 'string' && x.deck in DECKS && (x.length === 'time60' || x.length === 'count10');
 }
 
 export function loadProgress(): Progress {
@@ -57,6 +59,7 @@ export function loadProgress(): Progress {
       settings: { adaptive: typeof p.settings?.adaptive === 'boolean' ? p.settings.adaptive : true },
       stats: p.stats && typeof p.stats === 'object' ? p.stats : {},
       bests: p.bests && typeof p.bests === 'object' ? p.bests : {},
+      combos: p.combos && typeof p.combos === 'object' ? p.combos : {},
       recent: Array.isArray(p.recent) ? p.recent.slice(0, RECENT_LIMIT) : [],
     };
   } catch {
@@ -80,7 +83,9 @@ export function clearProgress(): void {
   }
 }
 
+/** Rush is always 60 seconds, so its length setting is not part of the key. */
 export function bestKey(c: Config): string {
+  if (c.mode === 'rush') return `rush:${c.deck}`;
   return `${c.mode}:${c.deck}:${c.length}`;
 }
 
@@ -103,12 +108,18 @@ export interface SessionOutcome {
   best: Best;
   previousBest: Best | null;
   isNewBest: boolean;
+  /** Rush only: longest combo before this run, and whether this run beat it. */
+  previousComboBest: number | null;
+  isNewComboBest: boolean;
 }
 
-/** Fold a finished session into stored progress. Only Recall changes per-structure stats. */
+/**
+ * Fold a finished session into stored progress. Recall and Rush (knowledge tests) update
+ * per-structure stats; Practice (copying) does not.
+ */
 export function recordSession(p: Progress, config: Config, summary: Summary, records: QuestionRecord[], now: number): SessionOutcome {
   const stats = { ...p.stats };
-  if (config.mode === 'recall') {
+  if (config.mode === 'recall' || config.mode === 'rush') {
     for (const r of records) {
       if (r.outcome === 'unfinished') continue;
       const s = findStructure(r.structureId);
@@ -126,5 +137,15 @@ export function recordSession(p: Progress, config: Config, summary: Summary, rec
   const best: Best = isNewBest ? { value: score.value, label: score.label, at: now } : (previousBest ?? { value: score.value, label: score.label, at: now });
   const bests = isNewBest ? { ...p.bests, [key]: best } : p.bests;
   const recent = [{ at: now, config, label: score.label }, ...p.recent].slice(0, RECENT_LIMIT);
-  return { progress: { ...p, stats, bests, recent }, best, previousBest, isNewBest };
+
+  let combos = p.combos;
+  let previousComboBest: number | null = null;
+  let isNewComboBest = false;
+  if (summary.mode === 'rush') {
+    previousComboBest = p.combos[key] ?? null;
+    isNewComboBest = summary.maxCombo > 0 && (previousComboBest === null || summary.maxCombo > previousComboBest);
+    if (isNewComboBest) combos = { ...p.combos, [key]: summary.maxCombo };
+  }
+
+  return { progress: { ...p, stats, bests, combos, recent }, best, previousBest, isNewBest, previousComboBest, isNewComboBest };
 }

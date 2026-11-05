@@ -40,7 +40,7 @@ export function TypingLine({ state, dispatch, inputRef, focused, onFocusChange }
     <div className="relative mx-auto w-full max-w-[44rem]" onMouseDown={(e) => { if (e.target !== inputRef.current) { e.preventDefault(); inputRef.current?.focus(); } }}>
       <div className={`transition-[filter,opacity] duration-150 ${!focused && !inactive ? 'opacity-40 blur-[3px]' : ''}`}>
         {revealed ? (
-          <div className={`${SIZE} animate-fade-in text-center text-accent/80`} aria-hidden>
+          <div className={`${SIZE} animate-fade-in text-center ${state.config.mode === 'rush' ? 'text-text/85' : 'text-accent/80'}`} aria-hidden>
             {s.name}
           </div>
         ) : practice ? (

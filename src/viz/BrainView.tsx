@@ -1,13 +1,15 @@
 import { memo } from 'react';
 import { VIEWS, type ViewId } from '../anatomy/views';
 
-export type HighlightTone = 'target' | 'revealed';
+export type HighlightTone = 'target' | 'revealed' | 'missed';
 
 interface Props {
   view: ViewId;
   highlight: readonly string[];
   tone?: HighlightTone;
   className?: string;
+  /** Rush: near-instant transitions between regions. */
+  fast?: boolean;
   /** Accessible description. Must never contain the answer in Recall. */
   label: string;
 }
@@ -16,7 +18,7 @@ interface Props {
  * Draws one atlas panel. Geometry comes straight from the generated atlas module; this
  * component only decides which parcels are lit.
  */
-function BrainViewImpl({ view, highlight, tone = 'target', className, label }: Props) {
+function BrainViewImpl({ view, highlight, tone = 'target', className, fast, label }: Props) {
   const meta = VIEWS[view];
   const { atlas } = meta;
   const lit = new Set(highlight);
@@ -25,7 +27,7 @@ function BrainViewImpl({ view, highlight, tone = 'target', className, label }: P
     <svg
       key={view}
       viewBox={`${x} ${y} ${w} ${h}`}
-      className={`animate-fade-in ${className ?? ''}`}
+      className={`animate-fade-in ${fast ? 'brain-fast' : ''} ${className ?? ''}`}
       role="img"
       aria-label={label}
       preserveAspectRatio="xMidYMid meet"

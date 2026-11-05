@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { DECKS } from '../anatomy/structures';
 import type { Progress } from '../storage/progress';
-import { initialState, reducer, type State } from './machine';
+import { initialState, lockRemaining, reducer, type State } from './machine';
 import { buildOrder } from './order';
 import { LENGTHS, type Config } from './types';
 
@@ -12,7 +12,7 @@ const TIMED_ORDER_LENGTH = 240;
 
 function makeOrder(config: Config, progress: Progress): string[] {
   const deck = DECKS[config.deck].structures;
-  const n = LENGTHS[config.length].questions ?? TIMED_ORDER_LENGTH;
+  const n = config.mode === 'rush' ? TIMED_ORDER_LENGTH : (LENGTHS[config.length].questions ?? TIMED_ORDER_LENGTH);
   const seed = (Math.random() * 2 ** 32) >>> 0;
   return buildOrder(deck, progress.stats, n, seed, progress.settings.adaptive);
 }
@@ -47,13 +47,17 @@ export function useGame(config: Config, progress: Progress, onFinish: (s: State)
     return () => window.clearInterval(id);
   }, [state.status]);
 
-  // After a skip in Recall, show the answer briefly, then move on.
+  // After a skip (or a Rush miss), show the answer briefly, then move on. Rush waits out the
+  // exact lockout the reducer enforces, measured in active time.
+  const stateRef = useRef(state);
+  stateRef.current = state;
   useEffect(() => {
     if (state.phase !== 'revealed' || state.status !== 'running') return;
     const index = state.index;
-    const id = window.setTimeout(() => dispatch({ type: 'advance', index, now: now() }), REVEAL_MS);
+    const delay = state.config.mode === 'rush' ? lockRemaining(stateRef.current, now()) + 15 : REVEAL_MS;
+    const id = window.setTimeout(() => dispatch({ type: 'advance', index, now: now() }), delay);
     return () => window.clearTimeout(id);
-  }, [state.phase, state.status, state.index]);
+  }, [state.phase, state.status, state.index, state.config.mode]);
 
   // Never let the clock run while the page is hidden.
   useEffect(() => {

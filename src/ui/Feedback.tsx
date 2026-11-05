@@ -2,17 +2,35 @@ import type { ReactNode } from 'react';
 import { currentStructure, type State } from '../game/machine';
 
 /** One quiet line under the input. Fixed height so nothing below it jumps. */
-export function Feedback({ state }: { state: State }) {
+export function Feedback({ state, best = null }: { state: State; best?: string | null }) {
   const fb = state.feedback;
+  const rush = state.config.mode === 'rush';
   let content: ReactNode = null;
 
-  if (state.phase === 'revealed') {
+  if (fb?.kind === 'miss') {
+    content = fb.guess ? (
+      <span key={fb.nonce} className="inline-block animate-shake">
+        <span className="text-error line-through decoration-error/60">{fb.guess}</span>
+        <span className="text-sub"> · that’s a different structure</span>
+      </span>
+    ) : (
+      <span key={fb.nonce} className="animate-fade-in text-sub">
+        skipped
+      </span>
+    );
+  } else if (state.phase === 'revealed') {
     content = <span className="text-sub">answer shown · enter to continue</span>;
   } else if (fb?.kind === 'wrong') {
     content = (
       <span key={fb.nonce} className="inline-block animate-shake">
         <span className="text-error line-through decoration-error/60">{fb.guess}</span>
         <span className="text-sub"> · {fb.namedOther ? 'that’s a different structure' : 'not recognised'}</span>
+      </span>
+    );
+  } else if (fb?.kind === 'unrecognised') {
+    content = (
+      <span key={fb.nonce} className="inline-block animate-shake text-sub">
+        not a structure name · fix it, no penalty
       </span>
     );
   } else if (fb?.kind === 'hint') {
@@ -32,6 +50,12 @@ export function Feedback({ state }: { state: State }) {
     content = (
       <span key={fb.nonce} className="inline-block animate-shake text-sub">
         finish typing {currentStructure(state).name}
+      </span>
+    );
+  } else if (state.status === 'ready' && rush) {
+    content = (
+      <span className="text-dim">
+        name as many as you can in 60s · streaks multiply points{best ? <> · best <span className="text-sub">{best}</span></> : null}
       </span>
     );
   } else if (state.status === 'ready' && state.config.mode === 'practice') {

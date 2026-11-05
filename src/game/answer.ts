@@ -89,5 +89,8 @@ export function judge(input: string, target: Structure, catalog: readonly Struct
     const dOther = Math.min(Infinity, ...others.flatMap((s) => acceptedAnswers(s).map((a) => editDistance(guess, a))));
     if (dTarget < dOther) return { kind: 'correct', spelling: true, typed: input.trim() };
   }
-  return { kind: 'wrong', namedOther: false };
+  // A misspelling of some other structure still names that structure. (Without this, typing
+  // misspelt candidates would be a free way to probe for the answer.)
+  const nearOther = others.some((s) => acceptedAnswers(s).some((a) => editDistance(guess, a) <= typoTolerance(a)));
+  return { kind: 'wrong', namedOther: nearOther };
 }

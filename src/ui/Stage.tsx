@@ -4,6 +4,9 @@ import { activeMs, currentStructure, questionLimit, timeLimitMs, type Action, ty
 import { TypingLine } from '../input/TypingLine';
 import { BrainView } from '../viz/BrainView';
 import { Feedback } from './Feedback';
+import { rushTrail } from '../game/scoring';
+import { RushHud } from './rush/RushHud';
+import { RushTrail } from './rush/RushTrail';
 
 interface Props {
   state: State;
@@ -13,12 +16,15 @@ interface Props {
   focused: boolean;
   onFocusChange: (f: boolean) => void;
   onRestart: () => void;
+  /** Personal-best label for the current settings, shown before a Rush starts. */
+  best: string | null;
 }
 
-export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange, onRestart }: Props) {
+export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange, onRestart, best }: Props) {
   const s = currentStructure(state);
   const view = VIEWS[s.view];
   const practice = state.config.mode === 'practice';
+  const rush = state.config.mode === 'rush';
   const revealed = state.phase === 'revealed';
   const paused = state.status === 'paused';
 
@@ -34,25 +40,42 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
 
   return (
     <section className="relative flex w-full flex-col items-center" aria-label="game">
-      <div className="flex w-full max-w-[52rem] items-baseline justify-between px-1 text-[1.35rem] tabular-nums">
-        <span className={state.status === 'ready' ? 'text-dim' : 'text-accent'} aria-live="off">
-          {progressText}
-        </span>
-      </div>
+      {rush ? (
+        <RushHud state={state} clock={clock} />
+      ) : (
+        <div className="flex w-full max-w-[52rem] items-baseline justify-between px-1 text-[1.35rem] tabular-nums">
+          <span className={state.status === 'ready' ? 'text-dim' : 'text-accent'} aria-live="off">
+            {progressText}
+          </span>
+        </div>
+      )}
 
       <div className={`relative mt-2 w-full max-w-[52rem] transition-[filter,opacity] duration-200 ${paused ? 'opacity-30 blur-sm' : ''}`}>
         <div className="mx-auto aspect-[1.45] max-h-[clamp(200px,47vh,500px)] w-full">
-          <BrainView view={s.view} highlight={s.parcels} tone={revealed ? 'revealed' : 'target'} label={label} className="h-full w-full" />
+          <BrainView view={s.view} highlight={s.parcels} tone={revealed ? (rush ? 'missed' : 'revealed') : 'target'} fast={rush} label={label} className="h-full w-full" />
         </div>
         <p className="m-0 mt-1 text-center text-xs text-sub">
           {view.anterior === 'left' && <span className="text-dim">← anterior · </span>}
           {view.caption}
         </p>
+        {rush && (
+          <div className="mx-auto mt-4 w-[min(19.5rem,100%)]">
+            <RushTrail marks={rushTrail(state.records)} live current={!revealed && state.status !== 'ready'} />
+          </div>
+        )}
       </div>
 
       <div className={`mt-8 w-full transition-[filter,opacity] duration-200 ${paused ? 'opacity-30 blur-sm' : ''}`}>
-        <TypingLine state={state} dispatch={dispatch} inputRef={inputRef} focused={focused} onFocusChange={onFocusChange} />
-        <Feedback state={state} />
+        <div className="relative">
+          {rush && state.gain && (
+            // The answer just given drifts up and fades as the next region lands.
+            <div key={state.gain.nonce} aria-hidden className="pointer-events-none absolute inset-x-0 top-0 animate-ghost text-center text-[clamp(1.3rem,3.4vw,2.05rem)] leading-[1.35] text-accent">
+              {state.gain.name}
+            </div>
+          )}
+          <TypingLine state={state} dispatch={dispatch} inputRef={inputRef} focused={focused} onFocusChange={onFocusChange} />
+        </div>
+        <Feedback state={state} best={best} />
         <div className="mt-3 flex items-center justify-center gap-6 text-sm">
           <button type="button" onClick={onRestart} className="rounded px-2 py-1 text-sub transition-colors hover:text-text" aria-label="restart session">
             <RestartIcon />
@@ -63,10 +86,10 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
               dispatch({ type: revealed ? 'advance' : 'skip', index: state.index, now: performance.now() });
               inputRef.current?.focus();
             }}
-            disabled={paused || state.status === 'finished'}
+            disabled={paused || state.status === 'finished' || (rush && revealed)}
             className="rounded px-2 py-1 text-sub transition-colors hover:text-text disabled:opacity-40"
           >
-            {revealed ? 'next' : 'skip'}
+            {revealed && !rush ? 'next' : 'skip'}
           </button>
         </div>
       </div>
@@ -83,6 +106,7 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
         >
           <span className="text-2xl text-text">paused</span>
           <span className="text-sm text-sub">esc or click to resume</span>
+          {rush && <span className="text-xs text-dim">a new region comes up and the combo resets</span>}
         </button>
       )}
     </section>
