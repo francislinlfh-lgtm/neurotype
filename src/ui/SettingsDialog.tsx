@@ -47,7 +47,7 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
 
         <Row
           title="adaptive order"
-          body="Regions you miss in recall come up more often, in both modes. Applies from the next session."
+          body="Regions you miss in recall and rush come up more often. The daily challenge is the same for everyone, so it never adapts. Applies from the next session."
         >
           <button
             type="button"

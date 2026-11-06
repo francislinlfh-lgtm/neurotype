@@ -8,7 +8,9 @@ A keyboard-first neuroanatomy game. One brain structure is highlighted; type its
   accuracy, response time, attempts, and how each region went.
 - **rush**: a 60-second continuous run. Name as many highlighted structures as you can.
   Correct answers move to the next region instantly, and consecutive correct answers build a
-  combo that multiplies points. See [Rush](#rush).
+  combo that multiplies points. See [Rush](#rush). Choose **free** for a run dealt for you, or
+  **daily** for today's challenge: the same regions for everyone, one attempt per deck, with a
+  result you can share. See [Daily challenge](#daily-challenge).
 
 Practice and Recall run as a 60-second session or a 10-question session. Rush is always 60
 seconds. Every mode uses one of five decks (74 questions in all):
@@ -32,7 +34,7 @@ Lateral figures show the left hemisphere; medial figures the right.
 | `enter` | submit (recall), or continue after a skipped answer is shown |
 | `shift` + `enter` | skip: recall and rush show the answer, then ask that structure again a few questions later |
 | `esc` | pause / resume (the session also pauses when the tab is hidden) |
-| `tab` + `enter` | restart |
+| `tab` + `enter` | restart (not once a daily challenge has started) |
 | any letter | brings focus back to the answer field |
 
 Everything is reachable with Tab, and nothing needs a mouse. On touch screens, skip and restart
@@ -117,12 +119,13 @@ Known limits, stated plainly:
 
 Personal bests are kept per mode, deck and length: wpm for practice, identified count for 60s
 recall, accuracy then speed for 10-question recall, and score (plus longest combo) for rush.
+Daily runs keep their own bests, separate from free runs.
 
 **Adaptive order.** Recall and Rush results update per-structure stats. Each deck is dealt in shuffled
 "bags" in which every structure appears once, and structures missed more often than not appear
 twice. Within a bag, the order is weighted toward missed structures, so in a 10-question
 session over a larger deck they are the ones most likely to come up. The same structure never
-comes twice in a row. You can turn this off in settings.
+comes twice in a row. You can turn this off in settings. The daily challenge never adapts.
 
 ## Rush
 
@@ -162,6 +165,38 @@ There is no time bonus, so a long name like "superior parietal lobule" earns the
 reported separately from the score. Shorter accepted forms ("superior parietal") work as in
 Recall.
 
+## Daily challenge
+
+Rush → **daily** plays today's challenge for the selected deck: a normal Rush run with the same
+rules, dealt from a seed made of the local calendar date and the deck. Everyone who plays a
+deck on the same date gets the same regions in the same order, and the order ignores your
+stats and the adaptive setting. Daily #1 was 6 November 2026, and a new one starts at local
+midnight, including in a tab left open.
+
+- **One attempt per deck per day.** The attempt counts from the first keystroke and is saved
+  after every answer. Restart is disabled once it starts. Reloading or switching decks ends
+  the run where it stood, marked *ended early*, so there's no second look at the regions.
+  Only runs that reach the end of the 60 seconds update stats and personal bests.
+- **Results** show the same breakdown as a free run. **copy result** (focused, so Enter works)
+  copies a spoiler-free summary. On a phone it opens the share sheet instead:
+
+  ```
+  neurotype daily #1 · lobes
+  1,450 · 14 identified · 88% · max combo 9
+  🟩🟩🟩🟩🟥🟩🟩🟩🟩🟩
+  🟩🟩🟩⬜🟩🟩
+  https://…
+  ```
+
+  The text names no structures, so it can't give anything away. The link is the page's own
+  address, and it's left off on localhost. If the clipboard is unavailable, the text is shown
+  selected for copying by hand.
+- Coming back to a deck you've already played shows that run and the time until the next
+  daily. Free runs are always available.
+
+It's honour-system and local. Clearing site data or resetting progress in settings allows a
+replay. There is no server, so nothing stops that, and the shared text is self-reported.
+
 ## Code layout
 
 ```
@@ -170,9 +205,10 @@ src/
              views.ts (panels), structures.ts (names, aliases, parcels, decks)
   viz/       BrainView.tsx — draws a panel and lights parcels
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
-             scoring.ts (summaries), useGame.ts (clocks, reveal timer, auto-pause)
+             scoring.ts (summaries), daily.ts (daily seed, numbering, share text),
+             useGame.ts (dealing, clocks, reveal timer, auto-pause)
   input/     TypingLine.tsx — the single input; practice letter rendering
-  storage/   progress.ts — localStorage: stats, personal bests, recent sessions, settings
+  storage/   progress.ts — localStorage: stats, personal bests, recent sessions, daily attempts, settings
   ui/        header, config bar, stage, feedback, results, settings
   ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults
 scripts/build-atlas.mjs — regenerates the atlas module from a python-ggseg checkout

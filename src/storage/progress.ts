@@ -1,10 +1,12 @@
-import { DECKS, findStructure, statKey } from '../anatomy/structures';
+import { DECKS, findStructure, statKey, type DeckId } from '../anatomy/structures';
 import type { StatsMap, StructureStats } from '../game/order';
-import { bestScore, type Summary } from '../game/scoring';
+import { bestScore, type RushSummary, type Summary } from '../game/scoring';
 import type { Config, QuestionRecord } from '../game/types';
 
 const KEY = 'neurotype:v1';
 const RECENT_LIMIT = 30;
+/** Daily attempts kept: enough for today and yesterday on every deck. */
+const DAILY_LIMIT = 15;
 
 export interface Best {
   value: number;
@@ -32,18 +34,60 @@ export interface Progress {
   /** Rush: longest combo ever, per deck (independent of the best-score run). */
   combos: Record<string, number>;
   recent: RecentSession[];
+  /** Daily challenge attempts, keyed by `dailyKey(day, deck)`. */
+  daily: Record<string, DailyEntry>;
+}
+
+/** How a Rush run compared with the player's bests when it finished. */
+export type RushComparison = Pick<SessionOutcome, 'previousBest' | 'isNewBest' | 'previousComboBest' | 'isNewComboBest'>;
+
+/** One deck's daily attempt. It exists from the first keystroke, so a day's attempt can't be retaken. */
+export interface DailyEntry {
+  day: string;
+  deck: DeckId;
+  /** When it was saved. For a finished run, the same timestamp as its entry in `recent`. */
+  at: number;
+  /** False while the run is in progress, and for good if it was left early (reload, deck switch). */
+  complete: boolean;
+  summary: RushSummary;
+  /** Null unless complete: only finished runs count toward bests. */
+  comparison: RushComparison | null;
 }
 
 export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'time60' };
 
 export function emptyProgress(): Progress {
-  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true }, stats: {}, bests: {}, combos: {}, recent: [] };
+  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true }, stats: {}, bests: {}, combos: {}, recent: [], daily: {} };
 }
 
 function isConfig(c: unknown): c is Config {
   if (!c || typeof c !== 'object') return false;
   const x = c as Record<string, unknown>;
-  return (x.mode === 'practice' || x.mode === 'recall' || x.mode === 'rush') && typeof x.deck === 'string' && x.deck in DECKS && (x.length === 'time60' || x.length === 'count10');
+  return (
+    (x.mode === 'practice' || x.mode === 'recall' || x.mode === 'rush') &&
+    typeof x.deck === 'string' &&
+    x.deck in DECKS &&
+    (x.length === 'time60' || x.length === 'count10') &&
+    (x.daily === undefined || typeof x.daily === 'boolean')
+  );
+}
+
+function isDailyEntry(e: unknown): e is DailyEntry {
+  if (!e || typeof e !== 'object') return false;
+  const x = e as Partial<DailyEntry>;
+  return typeof x.day === 'string' && typeof x.deck === 'string' && x.deck in DECKS && x.summary?.mode === 'rush' && Array.isArray(x.summary.trail) && Array.isArray(x.summary.regions);
+}
+
+export function dailyKey(day: string, deck: DeckId): string {
+  return `${day}:${deck}`;
+}
+
+/** Store a daily attempt, keeping only the most recent days. */
+export function withDaily(p: Progress, e: DailyEntry): Progress {
+  const all = { ...p.daily, [dailyKey(e.day, e.deck)]: e };
+  // Keys start with YYYY-MM-DD, so they sort by day.
+  const keep = Object.keys(all).sort().reverse().slice(0, DAILY_LIMIT);
+  return { ...p, daily: Object.fromEntries(keep.map((k) => [k, all[k]!])) };
 }
 
 export function loadProgress(): Progress {
@@ -61,6 +105,7 @@ export function loadProgress(): Progress {
       bests: p.bests && typeof p.bests === 'object' ? p.bests : {},
       combos: p.combos && typeof p.combos === 'object' ? p.combos : {},
       recent: Array.isArray(p.recent) ? p.recent.slice(0, RECENT_LIMIT) : [],
+      daily: p.daily && typeof p.daily === 'object' ? Object.fromEntries(Object.entries(p.daily).filter(([, e]) => isDailyEntry(e))) : {},
     };
   } catch {
     return emptyProgress();
@@ -83,9 +128,12 @@ export function clearProgress(): void {
   }
 }
 
-/** Rush is always 60 seconds, so its length setting is not part of the key. */
+/**
+ * Rush is always 60 seconds, so its length setting is not part of the key. Daily runs keep
+ * their own bests: their order is never adapted, so they aren't comparable with free runs.
+ */
 export function bestKey(c: Config): string {
-  if (c.mode === 'rush') return `rush:${c.deck}`;
+  if (c.mode === 'rush') return c.daily ? `daily:${c.deck}` : `rush:${c.deck}`;
   return `${c.mode}:${c.deck}:${c.length}`;
 }
 

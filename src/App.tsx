@@ -1,12 +1,27 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { State } from './game/machine';
-import { summarize, type Summary } from './game/scoring';
+import type { DeckId } from './anatomy/structures';
+import { dailyTitle, dayKey, isDaily, shareText, shareUrl } from './game/daily';
+import { activeMs, type State } from './game/machine';
+import { summarize, type RushSummary, type Summary } from './game/scoring';
 import type { Config } from './game/types';
 import { useGame } from './game/useGame';
-import { bestKey, clearProgress, emptyProgress, loadProgress, recordSession, saveProgress, type Progress, type SessionOutcome, type Settings } from './storage/progress';
+import {
+  bestKey,
+  clearProgress,
+  dailyKey,
+  emptyProgress,
+  loadProgress,
+  recordSession,
+  saveProgress,
+  withDaily,
+  type DailyEntry,
+  type Progress,
+  type SessionOutcome,
+  type Settings,
+} from './storage/progress';
 import { ConfigBar, Footer, Header } from './ui/Chrome';
 import { Results } from './ui/Results';
-import { RushResults } from './ui/rush/RushResults';
+import { RushResults, type DailyInfo } from './ui/rush/RushResults';
 import { SettingsDialog } from './ui/SettingsDialog';
 import { Stage } from './ui/Stage';
 
@@ -15,6 +30,15 @@ interface Finished {
   summary: Summary;
   outcome: SessionOutcome;
   previous: string[];
+  /** Daily challenge: the day it was dealt for. */
+  day: string | null;
+}
+
+function dailyInfo(day: string, deck: DeckId, summary: RushSummary, complete: boolean): DailyInfo {
+  return {
+    title: dailyTitle(day, deck, complete),
+    share: shareText({ day, deck, summary, complete, url: shareUrl(window.location) }),
+  };
 }
 
 export function App() {
@@ -39,14 +63,22 @@ export function App() {
       const p = progressRef.current;
       const summary = summarize(s.config, s.records, s.endedAt ?? 0, { maxCombo: s.maxCombo });
       const previous = p.recent.filter((r) => bestKey(r.config) === bestKey(s.config)).map((r) => r.label);
-      const outcome = recordSession(p, s.config, summary, s.records, Date.now());
-      commit(outcome.progress);
-      setFinished({ config: s.config, summary, outcome, previous });
+      const at = Date.now();
+      const outcome = recordSession(p, s.config, summary, s.records, at);
+      let next = outcome.progress;
+      if (isDaily(s.config) && s.day && summary.mode === 'rush') {
+        const { previousBest, isNewBest, previousComboBest, isNewComboBest } = outcome;
+        next = withDaily(next, { day: s.day, deck: s.config.deck, at, complete: true, summary, comparison: { previousBest, isNewBest, previousComboBest, isNewComboBest } });
+      }
+      commit(next);
+      setFinished({ config: s.config, summary, outcome, previous, day: s.day });
     },
     [commit],
   );
 
   const { state, dispatch, restart, clock } = useGame(config, progress, onFinish);
+  const stateRef = useRef(state);
+  stateRef.current = state;
 
   const focusInput = useCallback(() => {
     // Wait for the input to be (re)rendered before focusing.
@@ -94,6 +126,26 @@ export function App() {
     focusInput();
   }, [focusInput]);
 
+  // A daily attempt counts from the first keystroke. It is saved as it goes, so reloading or
+  // switching decks mid-run ends the attempt instead of buying a second look at the regions.
+  const daily = isDaily(state.config) && state.day !== null;
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!daily || !s.day || (s.status !== 'running' && s.status !== 'paused')) return;
+    const summary = summarize(s.config, s.records, activeMs(s, performance.now()), { maxCombo: s.maxCombo });
+    if (summary.mode !== 'rush') return;
+    commit(withDaily(progressRef.current, { day: s.day, deck: s.config.deck, at: Date.now(), complete: false, summary, comparison: null }));
+  }, [daily, state.status, state.records, commit]);
+
+  // A new daily is dealt at local midnight, even if the page was left open.
+  useEffect(() => {
+    if (!daily || state.status === 'running' || state.status === 'paused') return;
+    const id = window.setInterval(() => {
+      if (dayKey() !== stateRef.current.day) doRestart();
+    }, 10_000);
+    return () => window.clearInterval(id);
+  }, [daily, state.status, doRestart]);
+
   // Global keys: Esc pauses/resumes; any printable key brings focus back to the input.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -122,6 +174,53 @@ export function App() {
   // While typing, chrome fades out of the way (hover or focus brings it back); paused shows it.
   const quiet = !finished && state.status === 'running';
 
+  // Today's daily on this deck was already played (or started) here: show that run, not a new one.
+  const played: DailyEntry | null = !finished && daily && state.status === 'ready' ? (progress.daily[dailyKey(state.day!, state.config.deck)] ?? null) : null;
+
+  let body;
+  if (finished) {
+    const s = finished.summary;
+    body =
+      s.mode === 'rush' ? (
+        <RushResults
+          deck={finished.config.deck}
+          summary={s}
+          outcome={finished.outcome}
+          previous={finished.previous}
+          onRestart={() => doRestart()}
+          daily={finished.day ? dailyInfo(finished.day, finished.config.deck, s, true) : undefined}
+        />
+      ) : (
+        <Results config={finished.config} summary={s} outcome={finished.outcome} previous={finished.previous} onRestart={() => doRestart()} />
+      );
+  } else if (played) {
+    const key = bestKey(state.config);
+    body = (
+      <RushResults
+        key={dailyKey(played.day, played.deck)}
+        deck={played.deck}
+        summary={played.summary}
+        outcome={played.comparison}
+        previous={progress.recent.filter((r) => bestKey(r.config) === key && r.at !== played.at).map((r) => r.label)}
+        onRestart={() => doRestart()}
+        daily={dailyInfo(played.day, played.deck, played.summary, played.complete)}
+      />
+    );
+  } else {
+    body = (
+      <Stage
+        state={state}
+        dispatch={dispatch}
+        clock={clock}
+        inputRef={inputRef}
+        focused={focused}
+        onFocusChange={setFocused}
+        onRestart={() => doRestart()}
+        best={progress.bests[bestKey(config)]?.label ?? null}
+      />
+    );
+  }
+
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[72rem] flex-col px-4 py-5 sm:px-8 sm:py-7">
       <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} />
@@ -129,26 +228,7 @@ export function App() {
         <ConfigBar config={config} onConfig={changeConfig} quiet={quiet} />
       </div>
 
-      <main className="flex flex-1 flex-col items-center justify-center py-8">
-        {finished ? (
-          finished.summary.mode === 'rush' ? (
-            <RushResults deck={finished.config.deck} summary={finished.summary} outcome={finished.outcome} previous={finished.previous} onRestart={() => doRestart()} />
-          ) : (
-            <Results config={finished.config} summary={finished.summary} outcome={finished.outcome} previous={finished.previous} onRestart={() => doRestart()} />
-          )
-        ) : (
-          <Stage
-            state={state}
-            dispatch={dispatch}
-            clock={clock}
-            inputRef={inputRef}
-            focused={focused}
-            onFocusChange={setFocused}
-            onRestart={() => doRestart()}
-            best={progress.bests[bestKey(config)]?.label ?? null}
-          />
-        )}
-      </main>
+      <main className="flex flex-1 flex-col items-center justify-center py-8">{body}</main>
 
       <Footer onSources={openSettings} quiet={quiet} />
       <SettingsDialog open={settingsOpen} settings={progress.settings} onChange={changeSettings} onReset={resetProgress} onClose={closeSettings} />

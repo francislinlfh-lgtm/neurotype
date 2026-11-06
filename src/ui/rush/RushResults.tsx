@@ -1,32 +1,69 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { DECKS, findStructure, type DeckId } from '../../anatomy/structures';
 import { VIEWS } from '../../anatomy/views';
+import { msUntilNextDay } from '../../game/daily';
 import { formatScore, splitRegions, type RegionResult, type RushSummary } from '../../game/scoring';
-import type { SessionOutcome } from '../../storage/progress';
+import type { RushComparison } from '../../storage/progress';
 import { BrainView } from '../../viz/BrainView';
 import { pct, secs } from '../format';
 import { RushTrail } from './RushTrail';
 
+/** Daily challenge results replace "play again" with sharing and the time to the next one. */
+export interface DailyInfo {
+  /** "daily #3 · lobes" */
+  title: string;
+  /** Spoiler-free text for "copy result". */
+  share: string;
+}
+
 interface Props {
   deck: DeckId;
   summary: RushSummary;
-  outcome: SessionOutcome;
+  /** How the run compared with personal bests; null for a daily run that was left early. */
+  outcome: RushComparison | null;
   /** Earlier scores on this deck, newest first. */
   previous: string[];
   onRestart: () => void;
+  daily?: DailyInfo;
 }
 
 /** How many missed regions get a thumbnail; any beyond this are listed by name. */
 const THUMBS = 6;
 
-export function RushResults({ deck, summary, outcome, previous, onRestart }: Props) {
+export function RushResults({ deck, summary, outcome, previous, onRestart, daily }: Props) {
   const restartRef = useRef<HTMLButtonElement>(null);
   useEffect(() => restartRef.current?.focus(), []);
   const { strong, weak } = splitRegions(summary);
-  const prev = outcome.previousBest;
+  const prev = outcome?.previousBest ?? null;
+  const [shared, setShared] = useState<'idle' | 'copied' | 'failed'>('idle');
+
+  useEffect(() => {
+    if (shared !== 'copied') return;
+    const id = window.setTimeout(() => setShared('idle'), 2000);
+    return () => window.clearTimeout(id);
+  }, [shared]);
+
+  const share = async () => {
+    if (!daily) return;
+    // Phones get the share sheet; everything else copies to the clipboard.
+    if (window.matchMedia?.('(pointer: coarse)').matches && navigator.share) {
+      try {
+        await navigator.share({ text: daily.share });
+        return;
+      } catch (e) {
+        if (e instanceof DOMException && e.name === 'AbortError') return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(daily.share);
+      setShared('copied');
+    } catch {
+      setShared('failed'); // shows the text, selected, to copy by hand
+    }
+  };
 
   let bestLine: ReactNode = null;
-  if (outcome.isNewBest) {
+  if (outcome?.isNewBest) {
     bestLine = <div className="text-accent">new personal best{prev ? ` · +${formatScore(summary.score - prev.value)}` : ''}</div>;
   } else if (prev) {
     const gap = prev.value - summary.score;
@@ -37,7 +74,8 @@ export function RushResults({ deck, summary, outcome, previous, onRestart }: Pro
     );
   }
 
-  const comboNote = outcome.isNewComboBest && outcome.previousComboBest !== null ? 'new best' : outcome.previousComboBest !== null ? `best ${outcome.previousComboBest}` : null;
+  const prevCombo = outcome?.previousComboBest ?? null;
+  const comboNote = prevCombo === null ? null : outcome?.isNewComboBest ? 'new best' : `best ${prevCombo}`;
 
   const stats: [string, string, string | null][] = [
     ['identified', String(summary.identified), summary.recovered ? `${summary.recovered} recovered` : null],
@@ -56,7 +94,7 @@ export function RushResults({ deck, summary, outcome, previous, onRestart }: Pro
         </div>
         <div className="pb-1 text-sm">
           {bestLine}
-          <div className="text-dim">rush · {DECKS[deck].label} · 60s</div>
+          <div className="text-dim">{daily ? daily.title : `rush · ${DECKS[deck].label} · 60s`}</div>
         </div>
       </div>
 
@@ -113,19 +151,52 @@ export function RushResults({ deck, summary, outcome, previous, onRestart }: Pro
         <button
           ref={restartRef}
           type="button"
-          onClick={onRestart}
+          onClick={daily ? share : onRestart}
           className="rounded bg-raised px-4 py-2 text-text transition-colors hover:bg-line/60 focus-visible:outline-accent"
         >
-          play again
+          {daily ? 'copy result' : 'play again'}
         </button>
-        <span className="text-sm text-dim">enter</span>
+        <span className={`text-sm ${shared === 'copied' ? 'text-accent' : 'text-dim'}`} role="status">
+          {shared === 'copied' ? 'copied' : 'enter'}
+        </span>
         {previous.length > 0 && (
           <span className="text-sm text-dim tabular-nums sm:ml-auto">
             previous <span className="text-sub">{previous.slice(0, 5).join(' · ')}</span>
           </span>
         )}
       </div>
+
+      {daily && shared === 'failed' && (
+        <textarea
+          readOnly
+          autoFocus
+          value={daily.share}
+          rows={daily.share.split('\n').length}
+          onFocus={(e) => e.currentTarget.select()}
+          aria-label="result to copy"
+          className="mt-4 block w-full max-w-[28rem] resize-none rounded bg-raised p-3 text-sm leading-relaxed text-text outline-none"
+        />
+      )}
+
+      {daily && <NextDaily />}
     </section>
+  );
+}
+
+/** "next daily in 5h 12m". The app deals the new one itself when the day changes. */
+function NextDaily() {
+  const [ms, setMs] = useState(() => msUntilNextDay());
+  useEffect(() => {
+    const id = window.setInterval(() => setMs(msUntilNextDay()), 10_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const minutes = Math.max(1, Math.ceil(ms / 60_000));
+  const h = Math.floor(minutes / 60);
+  return (
+    <p className="mt-4 mb-0 text-sm text-dim tabular-nums">
+      next daily in {h > 0 ? `${h}h ` : ''}
+      {minutes % 60}m · free runs any time
+    </p>
   );
 }
 

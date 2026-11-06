@@ -27,6 +27,9 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
   const rush = state.config.mode === 'rush';
   const revealed = state.phase === 'revealed';
   const paused = state.status === 'paused';
+  // One attempt per daily: once it has started, restart does nothing. The button stays
+  // focusable so tab + enter lands here rather than on skip.
+  const restartLocked = rush && state.day !== null && state.status !== 'ready';
 
   const limit = timeLimitMs(state);
   const count = questionLimit(state);
@@ -77,7 +80,14 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
         </div>
         <Feedback state={state} best={best} />
         <div className="mt-3 flex items-center justify-center gap-6 text-sm">
-          <button type="button" onClick={onRestart} className="rounded px-2 py-1 text-sub transition-colors hover:text-text" aria-label="restart session">
+          <button
+            type="button"
+            onClick={restartLocked ? undefined : onRestart}
+            aria-disabled={restartLocked || undefined}
+            title={restartLocked ? 'one attempt per day' : undefined}
+            className={`rounded px-2 py-1 text-sub transition-colors ${restartLocked ? 'cursor-default opacity-40' : 'hover:text-text'}`}
+            aria-label={restartLocked ? 'restart (one attempt per day)' : 'restart session'}
+          >
             <RestartIcon />
           </button>
           <button

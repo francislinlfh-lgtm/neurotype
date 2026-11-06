@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { dayNumber } from '../game/daily';
 import { currentStructure, type State } from '../game/machine';
 
 /** One quiet line under the input. Fixed height so nothing below it jumps. */
@@ -50,6 +51,13 @@ export function Feedback({ state, best = null }: { state: State; best?: string |
     content = (
       <span key={fb.nonce} className="inline-block animate-shake text-sub">
         finish typing {currentStructure(state).name}
+      </span>
+    );
+  } else if (state.status === 'ready' && rush && state.day !== null) {
+    content = (
+      <span className="text-dim">
+        daily #{dayNumber(state.day)} · one attempt<span className="hidden sm:inline"> · the same regions for everyone today</span>
+        {best ? <> · best <span className="text-sub">{best}</span></> : null}
       </span>
     );
   } else if (state.status === 'ready' && rush) {

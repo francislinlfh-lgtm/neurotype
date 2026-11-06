@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { DECKS } from '../anatomy/structures';
 import type { Progress } from '../storage/progress';
+import { dailySeed, dayKey, isDaily } from './daily';
 import { initialState, lockRemaining, reducer, type State } from './machine';
 import { buildOrder } from './order';
 import { LENGTHS, type Config } from './types';
@@ -10,11 +11,19 @@ export const REVEAL_MS = 1600;
 /** Timed sessions are dealt far more questions than anyone can answer in 60 s. */
 const TIMED_ORDER_LENGTH = 240;
 
-function makeOrder(config: Config, progress: Progress): string[] {
+/**
+ * The question order for a new session. The daily challenge is seeded by date and deck and
+ * ignores the player's stats and the adaptive setting, so everyone gets the same deal.
+ */
+export function deal(config: Config, progress: Pick<Progress, 'stats' | 'settings'>, today: Date = new Date()): { order: string[]; day: string | null } {
   const deck = DECKS[config.deck].structures;
+  if (isDaily(config)) {
+    const day = dayKey(today);
+    return { order: buildOrder(deck, {}, TIMED_ORDER_LENGTH, dailySeed(day, config.deck), false), day };
+  }
   const n = config.mode === 'rush' ? TIMED_ORDER_LENGTH : (LENGTHS[config.length].questions ?? TIMED_ORDER_LENGTH);
   const seed = (Math.random() * 2 ** 32) >>> 0;
-  return buildOrder(deck, progress.stats, n, seed, progress.settings.adaptive);
+  return { order: buildOrder(deck, progress.stats, n, seed, progress.settings.adaptive), day: null };
 }
 
 const now = () => performance.now();
@@ -29,11 +38,15 @@ export function useGame(config: Config, progress: Progress, onFinish: (s: State)
   const onFinishRef = useRef(onFinish);
   onFinishRef.current = onFinish;
 
-  const [state, dispatch] = useReducer(reducer, undefined, () => initialState(config, makeOrder(config, progress)));
+  const [state, dispatch] = useReducer(reducer, undefined, () => {
+    const d = deal(config, progress);
+    return initialState(config, d.order, d.day);
+  });
   const [clock, setClock] = useState(now);
 
   const restart = useCallback((next: Config) => {
-    dispatch({ type: 'reset', config: next, order: makeOrder(next, progressRef.current) });
+    const d = deal(next, progressRef.current);
+    dispatch({ type: 'reset', config: next, order: d.order, day: d.day });
   }, []);
 
   // Session clock. Only timed sessions can end on a tick, but the display needs a clock in both.

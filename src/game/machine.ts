@@ -68,10 +68,12 @@ export interface State {
   gain: { points: number; name: string; nonce: number } | null;
   milestone: { combo: number; nonce: number } | null;
   comboLost: { combo: number; nonce: number } | null;
+  /** Daily challenge: the calendar day this order was dealt for. Null for every other session. */
+  day: string | null;
 }
 
 export type Action =
-  | { type: 'reset'; config: Config; order: string[] }
+  | { type: 'reset'; config: Config; order: string[]; day?: string | null }
   | { type: 'input'; value: string; now: number }
   | { type: 'submit'; index: number; now: number }
   | { type: 'skip'; index: number; now: number }
@@ -83,7 +85,7 @@ export type Action =
 /** How many questions later a skipped (or, in Rush, missed) structure comes back. */
 export const REQUEUE_GAP = 4;
 
-export function initialState(config: Config, order: string[]): State {
+export function initialState(config: Config, order: string[], day: string | null = null): State {
   return {
     config,
     status: 'ready',
@@ -112,6 +114,7 @@ export function initialState(config: Config, order: string[]): State {
     gain: null,
     milestone: null,
     comboLost: null,
+    day,
   };
 }
 
@@ -290,7 +293,7 @@ export function reducer(state: State, action: Action): State {
   const rush = state.config.mode === 'rush';
   switch (action.type) {
     case 'reset':
-      return initialState(action.config, action.order);
+      return initialState(action.config, action.order, action.day ?? null);
 
     case 'tick': {
       if (state.status !== 'running') return state;

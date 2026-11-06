@@ -8,6 +8,8 @@ export interface Config {
   deck: DeckId;
   /** Ignored by Rush, which is always 60 seconds. */
   length: LengthId;
+  /** Rush only: today's daily challenge instead of a free run. */
+  daily?: boolean;
 }
 
 export const LENGTHS: Record<LengthId, { label: string; timeMs?: number; questions?: number }> = {
