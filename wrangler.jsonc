@@ -1,0 +1,10 @@
+// Cloudflare Workers static assets: serves the Vite build in ./dist, with no Worker script.
+// Deploy with `npm run deploy`. See README → Deploying.
+{
+  "name": "neurotype",
+  "compatibility_date": "2026-11-06",
+  "assets": {
+    "directory": "./dist",
+  },
+  "workers_dev": true,
+}

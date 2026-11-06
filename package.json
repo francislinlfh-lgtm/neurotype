@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "node scripts/third-party-notices.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
+    "deploy": "npm run build && npx -y wrangler@4.158.0 deploy",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "atlas": "node scripts/build-atlas.mjs",

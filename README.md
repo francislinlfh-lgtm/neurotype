@@ -55,16 +55,27 @@ Vercel, Cloudflare Pages, GitHub Pages, S3). There is no backend; progress lives
 
 ## Deploying
 
-Set `SITE_URL` to the address the site will live at when you build:
+The live site is https://neurotype.francis-lin-lfh.workers.dev/, served by Cloudflare Workers
+static assets (`wrangler.jsonc`, no Worker script). To publish a new version:
+
+```bash
+npm run deploy
+```
+
+That builds and runs a pinned Wrangler through `npx`, so Wrangler isn't a project dependency.
+The first run on a machine needs `npx wrangler@4.158.0 login`.
+
+`SITE_URL` in `.env.production` is the address the site lives at. If the site moves (a custom
+domain, say), change it there. For a one-off build elsewhere, set it on the command line instead:
 
 ```bash
 SITE_URL=https://example.com/neurotype/ npm run build
 ```
 
-On a host's build settings, add `SITE_URL` as an environment variable. In PowerShell, run
+On another host's build settings, add `SITE_URL` as an environment variable. In PowerShell, run
 `$env:SITE_URL='https://example.com/neurotype/'; npm run build`.
 
-The build then adds the absolute `og:url`, `og:image` and canonical tags that link previews
+The build adds the absolute `og:url`, `og:image` and canonical tags that link previews
 need, so a shared daily result shows a card with `public/og.png`. Without `SITE_URL` the build
 still works and warns that previews will have no image. A malformed value fails the build.
 
@@ -77,9 +88,11 @@ What ships besides the app:
 - `og.png`: the 1200×630 preview image. To regenerate it, run `npm run dev`, open `/og.html`
   in a 1200×630 window, and save a screenshot over `public/og.png`. That page is dev-only, like
   `/verify.html`.
+- `_headers` (Cloudflare reads it; it isn't served): the licence files are sent as UTF-8, and
+  the hashed files in `assets/` are cached for a year.
 
-The daily numbering starts at `DAILY_EPOCH` in `src/game/daily.ts` (daily #1). To have the
-first public challenge be #1, set it to the launch date before deploying.
+The daily numbering starts at `DAILY_EPOCH` in `src/game/daily.ts` (daily #1), set to the
+launch date, 2026-11-06. Don't change it after launch: every shared result's number would shift.
 
 ## Anatomical accuracy
 
