@@ -6,11 +6,12 @@
   "description": "Keyboard-first neuroanatomy identification game.",
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "node scripts/third-party-notices.mjs && tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "atlas": "node scripts/build-atlas.mjs"
+    "atlas": "node scripts/build-atlas.mjs",
+    "licenses:freesurfer": "node scripts/fetch-freesurfer-license.mjs"
   },
   "dependencies": {
     "@fontsource/dm-mono": "^5.3.0",

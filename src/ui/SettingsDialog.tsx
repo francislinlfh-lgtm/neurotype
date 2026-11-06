@@ -90,6 +90,7 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
             region boundaries are the atlas’s own, unedited. A highlighted structure is always a union of whole atlas regions; lobes
             follow FreeSurfer’s Desikan-Killiany lobe mapping.
           </p>
+          <p className="m-0 mt-2">Neurotype is a study aid, not a clinical tool.</p>
           <ul className="mt-3 mb-0 list-none space-y-2 p-0 text-xs">
             <li>
               Mowinckel AM, Vidal-Piñeiro D (2020). Visualization of brain statistics with R packages ggseg and ggseg3d.{' '}
@@ -116,6 +117,13 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
               ggsegFreeSurfer authors (<License href="./licenses/ggsegFreeSurfer-MIT.txt" />); © 2020 Athanasia Monika Mowinckel,
               ggsegTracula (<License href="./licenses/ggsegTracula-MIT.txt" />).
             </li>
+            <li>
+              The underlying atlases are distributed with FreeSurfer and are used, in modified form, under the FreeSurfer Software
+              License (<License href="./licenses/FreeSurfer-Software-License.txt" />).
+            </li>
+            <li>
+              DM Mono font (SIL Open Font License), React and Tailwind CSS (MIT): <License href="./licenses/third-party.txt">notices</License>.
+            </li>
           </ul>
         </section>
       </div>
@@ -123,10 +131,10 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
   );
 }
 
-function License({ href }: { href: string }) {
+function License({ href, children = 'license' }: { href: string; children?: ReactNode }) {
   return (
     <a className="text-text underline decoration-line underline-offset-2 hover:decoration-text" href={href} target="_blank" rel="noreferrer">
-      license
+      {children}
     </a>
   );
 }

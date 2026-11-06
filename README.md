@@ -46,12 +46,40 @@ are buttons.
 npm install
 npm run dev        # http://localhost:5173
 npm test           # unit tests: state machine, rush rules, answer judging, scoring, ordering, atlas mapping
-npm run build      # type-check + production build into dist/
+npm run build      # license notices + type-check + production build into dist/
 ```
 
 `dist/` is a static site with relative asset paths. Upload it to any static host (Netlify,
 Vercel, Cloudflare Pages, GitHub Pages, S3). There is no backend; progress lives in
 `localStorage` under `neurotype:v1`.
+
+## Deploying
+
+Set `SITE_URL` to the address the site will live at when you build:
+
+```bash
+SITE_URL=https://example.com/neurotype/ npm run build
+```
+
+On a host's build settings, add `SITE_URL` as an environment variable. In PowerShell, run
+`$env:SITE_URL='https://example.com/neurotype/'; npm run build`.
+
+The build then adds the absolute `og:url`, `og:image` and canonical tags that link previews
+need, so a shared daily result shows a card with `public/og.png`. Without `SITE_URL` the build
+still works and warns that previews will have no image. A malformed value fails the build.
+
+What ships besides the app:
+
+- `licenses/`: the three ggseg MIT licenses, the FreeSurfer Software License terms the atlases
+  require (with the preface that license prescribes), and `third-party.txt` with the full
+  license of every bundled package. All are linked from the in-app sources panel. See
+  [ATTRIBUTION.md](ATTRIBUTION.md).
+- `og.png`: the 1200×630 preview image. To regenerate it, run `npm run dev`, open `/og.html`
+  in a 1200×630 window, and save a screenshot over `public/og.png`. That page is dev-only, like
+  `/verify.html`.
+
+The daily numbering starts at `DAILY_EPOCH` in `src/game/daily.ts` (daily #1). To have the
+first public challenge be #1, set it to the launch date before deploying.
 
 ## Anatomical accuracy
 

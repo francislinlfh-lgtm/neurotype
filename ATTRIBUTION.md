@@ -19,6 +19,19 @@ All license texts ship with the app under `public/licenses/` and are linked from
 
 The underlying atlases (Desikan-Killiany, aseg, Destrieux, TRACULA) are distributed with
 FreeSurfer under the [FreeSurfer Software License](https://surfer.nmr.mgh.harvard.edu/fswiki/FreeSurferSoftwareLicense).
+That license allows use, modification and redistribution, including commercially, on
+conditions that Neurotype meets as follows:
+
+- **Part B's terms travel with every copy, under the preface the license prescribes.**
+  [`public/licenses/FreeSurfer-Software-License.txt`](public/licenses/FreeSurfer-Software-License.txt)
+  ships with the app and is linked from the *sources* panel. `npm run licenses:freesurfer`
+  regenerates it verbatim from the license page.
+- **Modified versions are marked as modified.** That file, this one ("What was changed",
+  below) and the in-app sources note all say the geometry is simplified and transformed.
+- **Not for clinical use.** The license says clinical applications are not advised. The
+  sources panel states that Neurotype is a study aid, not a clinical tool.
+- **No endorsement.** MGH and FreeSurfer are named only as the source of the data.
+
 The JHU white-matter atlas, which also has a ggseg version, is deliberately **not** used: it
 is distributed under FSL terms that exclude commercial use.
 
@@ -75,7 +88,18 @@ Lobes are unions of Desikan-Killiany regions following FreeSurfer's lobe mapping
 On the medial surface, the paracentral lobule, which straddles the frontal and parietal lobes,
 is lit for neither.
 
-## Font
+## Font and libraries
 
 DM Mono, Copyright 2020 The DM Mono Project Authors (https://github.com/googlefonts/dm-mono),
 self-hosted via `@fontsource/dm-mono`. SIL Open Font License 1.1.
+
+The build includes React, ReactDOM and scheduler (MIT) in its JavaScript, and Tailwind CSS
+(MIT) in its stylesheet. The minifier strips license headers, so `npm run build` first writes
+[`public/licenses/third-party.txt`](public/licenses/third-party.txt) with the full license
+text of each shipped package, the font included. The build fails if a runtime dependency is
+added without being listed there.
+
+## Link preview image
+
+`public/og.png` is drawn from the same Desikan-Killiany geometry as the game, with the
+precentral gyrus lit. It is rendered by the dev-only page `og.html` (see the README).
