@@ -195,7 +195,7 @@ function NextDaily() {
   return (
     <p className="mt-4 mb-0 text-sm text-dim tabular-nums">
       next daily in {h > 0 ? `${h}h ` : ''}
-      {minutes % 60}m · free runs any time
+      {minutes % 60}m · rush any time
     </p>
   );
 }

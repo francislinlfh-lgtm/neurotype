@@ -1,12 +1,20 @@
 import type { ReactNode } from 'react';
 import { DECK_ORDER, DECKS, type DeckId } from '../anatomy/structures';
+import { isDaily } from '../game/daily';
 import { LENGTHS, type Config, type LengthId, type Mode } from '../game/types';
 
-const MODES: { id: Mode; label: string; title: string }[] = [
+/** The header tabs. Daily isn't a mode of its own: it is a rush run dealt from today's seed. */
+type Tab = Mode | 'daily';
+
+const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'practice', label: 'practice', title: 'the name is shown; type it' },
   { id: 'recall', label: 'recall', title: 'name the highlighted structure from memory' },
   { id: 'rush', label: 'rush', title: '60 seconds: name as many as you can; streaks multiply points' },
+  { id: 'daily', label: 'daily', title: 'today’s rush: the same regions for everyone, one attempt per deck' },
 ];
+
+const tabOf = (c: Config): Tab => (isDaily(c) ? 'daily' : c.mode);
+const withTab = (c: Config, t: Tab): Config => (t === 'daily' ? { ...c, mode: 'rush', daily: true } : { ...c, mode: t, daily: false });
 
 const DECK_TITLES: Record<DeckId, string> = {
   lobes: 'lobes on both surfaces, cerebellum, brainstem, corpus callosum',
@@ -40,9 +48,9 @@ export function Header({ config, onConfig, onSettings, quiet }: { config: Config
         <span className="text-[1.3rem] leading-none tracking-tight text-text sm:text-[1.55rem]">neurotype</span>
       </div>
       <nav className="flex items-center gap-0.5 text-[0.9rem] sm:gap-3 sm:text-[0.95rem]" aria-label="mode">
-        {MODES.map((m) => (
-          <Opt key={m.id} active={config.mode === m.id} title={m.title} onClick={() => onConfig({ ...config, mode: m.id })}>
-            {m.label}
+        {TABS.map((t) => (
+          <Opt key={t.id} active={tabOf(config) === t.id} title={t.title} onClick={() => onConfig(withTab(config, t.id))}>
+            {t.label}
           </Opt>
         ))}
         <button type="button" onClick={onSettings} aria-label="settings" title="settings" className="ml-1 rounded p-1.5 text-sub transition-colors hover:text-text">
@@ -65,23 +73,16 @@ export function ConfigBar({ config, onConfig, quiet }: { config: Config; onConfi
           {DECKS[d].label}
         </Opt>
       ))}
-      <span className="mx-3 h-4 w-px bg-line" aria-hidden />
-      {/* Rush is always 60 seconds, so it has no length choice; it offers free runs or the daily. */}
-      {config.mode === 'rush' ? (
+      {/* Rush (and so the daily) is always 60 seconds, so it has no length choice. */}
+      {config.mode !== 'rush' && (
         <>
-          <Opt active={!config.daily} title="a 60-second run, dealt for you" onClick={() => onConfig({ ...config, daily: false })}>
-            free
-          </Opt>
-          <Opt active={config.daily === true} title="today’s challenge: the same regions for everyone, one attempt per deck" onClick={() => onConfig({ ...config, daily: true })}>
-            daily
-          </Opt>
+          <span className="mx-3 h-4 w-px bg-line" aria-hidden />
+          {LENGTH_ORDER.map((l) => (
+            <Opt key={l} active={config.length === l} onClick={() => onConfig({ ...config, length: l })}>
+              {l === 'count10' ? '10 questions' : LENGTHS[l].label}
+            </Opt>
+          ))}
         </>
-      ) : (
-        LENGTH_ORDER.map((l) => (
-          <Opt key={l} active={config.length === l} onClick={() => onConfig({ ...config, length: l })}>
-            {l === 'count10' ? '10 questions' : LENGTHS[l].label}
-          </Opt>
-        ))
       )}
     </div>
   );

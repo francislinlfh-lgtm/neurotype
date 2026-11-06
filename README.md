@@ -8,12 +8,12 @@ A keyboard-first neuroanatomy game. One brain structure is highlighted; type its
   accuracy, response time, attempts, and how each region went.
 - **rush**: a 60-second continuous run. Name as many highlighted structures as you can.
   Correct answers move to the next region instantly, and consecutive correct answers build a
-  combo that multiplies points. See [Rush](#rush). Choose **free** for a run dealt for you, or
-  **daily** for today's challenge: the same regions for everyone, one attempt per deck, with a
-  result you can share. See [Daily challenge](#daily-challenge).
+  combo that multiplies points. See [Rush](#rush).
+- **daily**: today's Rush. The same regions for everyone, one attempt per deck, with a result
+  you can share. See [Daily challenge](#daily-challenge).
 
 Practice and Recall run as a 60-second session or a 10-question session. Rush is always 60
-seconds. Every mode uses one of five decks (74 questions in all):
+seconds, and so is the daily. Every mode uses one of five decks (74 questions in all):
 
 | deck  | structures | views |
 | ----- | ---------- | ----- |
@@ -160,7 +160,7 @@ Known limits, stated plainly:
 
 Personal bests are kept per mode, deck and length: wpm for practice, identified count for 60s
 recall, accuracy then speed for 10-question recall, and score (plus longest combo) for rush.
-Daily runs keep their own bests, separate from free runs.
+Daily runs keep their own bests, separate from Rush.
 
 **Adaptive order.** Recall and Rush results update per-structure stats. Each deck is dealt in shuffled
 "bags" in which every structure appears once, and structures missed more often than not appear
@@ -208,17 +208,17 @@ Recall.
 
 ## Daily challenge
 
-Rush → **daily** plays today's challenge for the selected deck: a normal Rush run with the same
+The **daily** tab plays today's challenge for the selected deck: a normal Rush run with the same
 rules, dealt from a seed made of the local calendar date and the deck. Everyone who plays a
 deck on the same date gets the same regions in the same order, and the order ignores your
 stats and the adaptive setting. Daily #1 was 6 November 2026, and a new one starts at local
 midnight, including in a tab left open.
 
 - **One attempt per deck per day.** The attempt counts from the first keystroke and is saved
-  after every answer. Restart is disabled once it starts. Reloading or switching decks ends
-  the run where it stood, marked *ended early*, so there's no second look at the regions.
+  after every answer. Restart is disabled once it starts. Reloading, or switching deck or tab,
+  ends the run where it stood, marked *ended early*, so there's no second look at the regions.
   Only runs that reach the end of the 60 seconds update stats and personal bests.
-- **Results** show the same breakdown as a free run. **copy result** (focused, so Enter works)
+- **Results** show the same breakdown as a Rush run. **copy result** (focused, so Enter works)
   copies a spoiler-free summary. On a phone it opens the share sheet instead:
 
   ```
@@ -233,7 +233,7 @@ midnight, including in a tab left open.
   address, and it's left off on localhost. If the clipboard is unavailable, the text is shown
   selected for copying by hand.
 - Coming back to a deck you've already played shows that run and the time until the next
-  daily. Free runs are always available.
+  daily. Rush is always available.
 
 It's honour-system and local. Clearing site data or resetting progress in settings allows a
 replay. There is no server, so nothing stops that, and the shared text is self-reported.
