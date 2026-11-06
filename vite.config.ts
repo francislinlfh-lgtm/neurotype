@@ -41,11 +41,37 @@ function linkPreview(siteUrl: string | undefined): Plugin {
   };
 }
 
+/**
+ * Cloudflare Web Analytics: page views and referrers, no cookies, nothing stored in the browser.
+ * The snippet goes into production builds only, when SITE_ANALYTICS_TOKEN is set. The token
+ * is public (every page carries it) and only lets the beacon report for this site's hostname.
+ */
+function webAnalytics(token: string | undefined): Plugin {
+  if (token && !/^[0-9a-f]{32}$/.test(token)) throw new Error(`SITE_ANALYTICS_TOKEN must be 32 hex characters, got ${token}`);
+  return {
+    name: 'neurotype:web-analytics',
+    apply: 'build',
+    transformIndexHtml(): HtmlTagDescriptor[] {
+      if (!token) return [];
+      return [
+        {
+          tag: 'script',
+          attrs: { defer: true, src: 'https://static.cloudflareinsights.com/beacon.min.js', 'data-cf-beacon': JSON.stringify({ token }) },
+          injectTo: 'body',
+        },
+      ];
+    },
+  };
+}
+
 // Relative base so the static build works from any path (GitHub Pages, Netlify, S3, etc.).
-export default defineConfig(({ mode }) => ({
-  base: './',
-  plugins: [react(), tailwindcss(), linkPreview(loadEnv(mode, '.', 'SITE_').SITE_URL || undefined)],
-  test: {
-    include: ['src/**/*.test.ts'],
-  },
-}));
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, '.', 'SITE_');
+  return {
+    base: './',
+    plugins: [react(), tailwindcss(), linkPreview(env.SITE_URL || undefined), webAnalytics(env.SITE_ANALYTICS_TOKEN || undefined)],
+    test: {
+      include: ['src/**/*.test.ts'],
+    },
+  };
+});

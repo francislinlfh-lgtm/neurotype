@@ -55,8 +55,11 @@ Vercel, Cloudflare Pages, GitHub Pages, S3). There is no backend; progress lives
 
 ## Deploying
 
-The live site is https://neurotype.francis-lin-lfh.workers.dev/, served by Cloudflare Workers
-static assets (`wrangler.jsonc`, no Worker script). To publish a new version:
+The live site is https://playneurotype.com/, served by Cloudflare Workers static assets
+(`wrangler.jsonc`, no Worker script). `www.playneurotype.com` redirects there (a redirect rule
+on the Cloudflare zone, not in this repo), and the original
+https://neurotype.francis-lin-lfh.workers.dev/ still works for links shared before the domain.
+To publish a new version:
 
 ```bash
 npm run deploy
@@ -65,8 +68,13 @@ npm run deploy
 That builds and runs a pinned Wrangler through `npx`, so Wrangler isn't a project dependency.
 The first run on a machine needs `npx wrangler@4.158.0 login`.
 
-`SITE_URL` in `.env.production` is the address the site lives at. If the site moves (a custom
-domain, say), change it there. For a one-off build elsewhere, set it on the command line instead:
+`SITE_URL` in `.env.production` is the address the site lives at. If the site moves, change it
+there and in the `routes` in `wrangler.jsonc`.
+
+`SITE_ANALYTICS_TOKEN` in the same file adds Cloudflare Web Analytics to production builds:
+page views, referrers and load times, with no cookies and nothing stored in the browser. The
+settings panel says so. The numbers are in the Cloudflare dashboard under Analytics & Logs →
+Web Analytics. Remove the line to build without it; `npm run dev` never includes it. For a one-off build elsewhere, set it on the command line instead:
 
 ```bash
 SITE_URL=https://example.com/neurotype/ npm run build

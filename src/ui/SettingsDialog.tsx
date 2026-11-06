@@ -59,7 +59,10 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
           </button>
         </Row>
 
-        <Row title="local progress" body="Per-region stats and personal bests live only in this browser.">
+        <Row
+          title="local progress"
+          body="Per-region stats and personal bests live only in this browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no cookies."
+        >
           <button
             type="button"
             onClick={() => {
