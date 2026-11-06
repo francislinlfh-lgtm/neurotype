@@ -92,7 +92,7 @@ export function Results({ config, summary, outcome, previous, onRestart }: Props
           ref={restartRef}
           type="button"
           onClick={onRestart}
-          className="rounded bg-raised px-4 py-2 text-text transition-colors hover:bg-dim/60 focus-visible:outline-accent"
+          className="rounded bg-raised px-4 py-2 text-text transition-colors hover:bg-line/60 focus-visible:outline-accent"
         >
           restart
         </button>

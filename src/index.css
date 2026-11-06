@@ -8,8 +8,10 @@
   --color-brain: #1a1b1f;
   --color-parcel: #26282d;
   --color-contour: #2c2f35;
-  --color-dim: #3b3e45;
-  --color-sub: #63676f;
+  /* Text greys meet WCAG AA (4.5:1) on both bg and raised. Lines and borders use --color-line. */
+  --color-line: #3b3e45;
+  --color-dim: #7e828a;
+  --color-sub: #989ca4;
   --color-text: #d6d3cc;
   --color-accent: #7cc5b2;
   --color-error: #e2727c;
@@ -111,7 +113,7 @@
 }
 .parcel[data-on="target"] { fill: var(--color-accent); }
 .parcel[data-on="revealed"] { fill: color-mix(in srgb, var(--color-accent) 55%, var(--color-parcel)); }
-.parcel[data-on="missed"] { fill: color-mix(in srgb, var(--color-error) 55%, var(--color-parcel)); }
+.parcel[data-on="missed"] { fill: color-mix(in srgb, var(--color-error) 75%, var(--color-parcel)); }
 /* Rush: the next region should land almost instantly. */
 svg.brain-fast { animation-duration: 80ms; }
 svg.brain-fast .parcel { transition-duration: 60ms; }

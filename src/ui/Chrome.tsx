@@ -68,7 +68,7 @@ export function ConfigBar({ config, onConfig, quiet }: { config: Config; onConfi
       {/* Rush is always 60 seconds, so it has no length choice. */}
       {config.mode !== 'rush' && (
         <>
-          <span className="mx-3 h-4 w-px bg-dim" aria-hidden />
+          <span className="mx-3 h-4 w-px bg-line" aria-hidden />
           {LENGTH_ORDER.map((l) => (
             <Opt key={l} active={config.length === l} onClick={() => onConfig({ ...config, length: l })}>
               {l === 'count10' ? '10 questions' : LENGTHS[l].label}

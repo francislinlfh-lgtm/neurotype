@@ -32,7 +32,7 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
       onMouseDown={(e) => {
         if (e.target === ref.current) onClose(); // click on the backdrop
       }}
-      className="m-auto max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-dim/50 bg-raised p-0 text-text backdrop:bg-black/60"
+      className="m-auto max-h-[85vh] w-[min(34rem,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-line/50 bg-raised p-0 text-text backdrop:bg-black/60"
       aria-labelledby="settings-title"
     >
       <div className="p-6 sm:p-7">
@@ -75,13 +75,13 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
           </button>
         </Row>
 
-        <section className="mt-7 border-t border-dim/40 pt-5 text-xs leading-relaxed text-sub" aria-labelledby="sources-title">
+        <section className="mt-7 border-t border-line/40 pt-5 text-xs leading-relaxed text-sub" aria-labelledby="sources-title">
           <h3 id="sources-title" className="m-0 mb-2 text-sm font-normal text-text">
             sources
           </h3>
           <p className="m-0">
             Every figure is drawn from the{' '}
-            <a className="text-text underline decoration-dim underline-offset-2 hover:decoration-text" href="https://github.com/ggsegverse/python-ggseg" target="_blank" rel="noreferrer">
+            <a className="text-text underline decoration-line underline-offset-2 hover:decoration-text" href="https://github.com/ggsegverse/python-ggseg" target="_blank" rel="noreferrer">
               ggseg
             </a>{' '}
             2D atlases: the Desikan-Killiany cortical parcellation (lateral and medial surfaces), the Destrieux parcellation of gyri
@@ -125,7 +125,7 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
 
 function License({ href }: { href: string }) {
   return (
-    <a className="text-text underline decoration-dim underline-offset-2 hover:decoration-text" href={href} target="_blank" rel="noreferrer">
+    <a className="text-text underline decoration-line underline-offset-2 hover:decoration-text" href={href} target="_blank" rel="noreferrer">
       license
     </a>
   );

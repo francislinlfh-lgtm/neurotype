@@ -91,7 +91,7 @@ function PracticeLetters({ target, typed, caret }: { target: string; typed: stri
     let ch = expected ?? got ?? '';
     if (got !== undefined) {
       if (expected === undefined) {
-        cls = 'text-error/60'; // typed past the end
+        cls = 'text-error/85'; // typed past the end
         ch = got;
       } else if (got.toLowerCase() === expected) {
         cls = 'text-text';

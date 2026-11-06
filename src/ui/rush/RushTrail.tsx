@@ -34,7 +34,7 @@ export function RushTrail({ marks, live = false, current = false }: Props) {
           className={`block w-2.5 shrink-0 rounded-full ${m.milestone ? 'h-[7px]' : 'h-[3px]'} ${COLOR[m.mark]} ${live ? 'animate-tick-in' : ''}`}
         />
       ))}
-      {live && current && <span className="block h-[3px] w-2.5 shrink-0 rounded-full bg-dim" />}
+      {live && current && <span className="block h-[3px] w-2.5 shrink-0 rounded-full bg-line" />}
     </div>
   );
 }
