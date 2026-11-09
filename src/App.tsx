@@ -217,18 +217,20 @@ export function App() {
         onFocusChange={setFocused}
         onRestart={() => doRestart()}
         best={progress.bests[bestKey(config)]?.label ?? null}
+        keyboard={progress.settings.keyboard}
+        regionFunctions={progress.settings.regionFunctions}
       />
     );
   }
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[72rem] flex-col px-4 py-5 sm:px-8 sm:py-7">
+    <div className="mx-auto flex min-h-full w-full max-w-[72rem] flex-col px-4 py-5 sm:px-8 sm:py-7 short:py-3">
       <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} />
-      <div className="mt-6">
+      <div className="mt-6 short:mt-2">
         <ConfigBar config={config} onConfig={changeConfig} quiet={quiet} />
       </div>
 
-      <main className="flex flex-1 flex-col items-center justify-center py-8">{body}</main>
+      <main className="flex flex-1 flex-col items-center justify-center py-8 short:py-2">{body}</main>
 
       <Footer onSources={openSettings} quiet={quiet} />
       <SettingsDialog open={settingsOpen} settings={progress.settings} onChange={changeSettings} onReset={resetProgress} onClose={closeSettings} />

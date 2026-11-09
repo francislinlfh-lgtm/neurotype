@@ -49,14 +49,21 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
           title="adaptive order"
           body="Regions you miss in recall and rush come up more often. The daily challenge is the same for everyone, so it never adapts. Applies from the next session."
         >
-          <button
-            type="button"
-            aria-pressed={settings.adaptive}
-            onClick={() => onChange({ ...settings, adaptive: !settings.adaptive })}
-            className={`min-w-14 rounded px-3 py-1 text-sm ${settings.adaptive ? 'bg-accent/15 text-accent' : 'bg-bg text-sub'}`}
-          >
-            {settings.adaptive ? 'on' : 'off'}
-          </button>
+          <Toggle on={settings.adaptive} onToggle={() => onChange({ ...settings, adaptive: !settings.adaptive })} />
+        </Row>
+
+        <Row
+          title="keyboard"
+          body="An on-screen keyboard colored by finger. In practice it lights the next key to press. It stays out of the way on touch screens and short windows."
+        >
+          <Toggle on={settings.keyboard} onToggle={() => onChange({ ...settings, keyboard: !settings.keyboard })} />
+        </Row>
+
+        <Row
+          title="region functions"
+          body="What each region does. Practice shows it as you type. Recall and rush show it after you answer, so it never gives away the name."
+        >
+          <Toggle on={settings.regionFunctions} onToggle={() => onChange({ ...settings, regionFunctions: !settings.regionFunctions })} />
         </Row>
 
         <Row
@@ -93,7 +100,10 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
             region boundaries are the atlas’s own, unedited. A highlighted structure is always a union of whole atlas regions; lobes
             follow FreeSurfer’s Desikan-Killiany lobe mapping.
           </p>
-          <p className="m-0 mt-2">Neurotype is a study aid, not a clinical tool.</p>
+          <p className="m-0 mt-2">
+            Region functions are simplified one-line summaries of standard neuroanatomy; most regions do more than a line can say.
+            Neurotype is a study aid, not a clinical tool.
+          </p>
           <ul className="mt-3 mb-0 list-none space-y-2 p-0 text-xs">
             <li>
               Mowinckel AM, Vidal-Piñeiro D (2020). Visualization of brain statistics with R packages ggseg and ggseg3d.{' '}
@@ -139,6 +149,14 @@ function License({ href, children = 'license' }: { href: string; children?: Reac
     <a className="text-text underline decoration-line underline-offset-2 hover:decoration-text" href={href} target="_blank" rel="noreferrer">
       {children}
     </a>
+  );
+}
+
+function Toggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onToggle} className={`min-w-14 rounded px-3 py-1 text-sm ${on ? 'bg-accent/15 text-accent' : 'bg-bg text-sub'}`}>
+      {on ? 'on' : 'off'}
+    </button>
   );
 }
 

@@ -40,6 +40,19 @@ Lateral figures show the left hemisphere; medial figures the right.
 Everything is reachable with Tab, and nothing needs a mouse. On touch screens, skip and restart
 are buttons.
 
+## While you type
+
+An on-screen keyboard sits under the game, with keys tinted by the finger that strikes them. It
+lights up as you press keys. In practice it also pulses on the next key, and asks for backspace
+after a wrong letter. Recall and rush never point at a key, because that would give away the
+answer. It's hidden on touch screens and in windows under 700px tall.
+
+A line under the answer says what the region does. Practice shows it for the region you're
+typing. Recall and rush show it for the region you just answered, and stay quiet if that line
+would name the question on screen.
+
+Both can be turned off in settings.
+
 ## Run it
 
 ```bash
@@ -109,6 +122,11 @@ Destrieux parcellation of gyri and sulci, the FreeSurfer `aseg` segmentation and
 white-matter tracts (all MIT-licensed packages; see [ATTRIBUTION.md](ATTRIBUTION.md)). The
 atlas boundaries are used exactly as published. Every highlight is a union of whole atlas regions,
 listed by atlas id in [`src/anatomy/structures.ts`](src/anatomy/structures.ts).
+
+The one-line region functions in [`src/anatomy/functions.ts`](src/anatomy/functions.ts) are
+simplified summaries of standard neuroanatomy. Most regions do more than a line can say, sulci
+and ventricles are described by what they mark or hold, and the gyrus rectus says plainly that
+its role is unclear.
 
 How the label-to-highlight mapping is checked:
 
@@ -251,12 +269,15 @@ replay. There is no server, so nothing stops that, and the shared text is self-r
 ```
 src/
   anatomy/   atlas.generated.ts (DK + aseg geometry), atlas-extra.generated.ts (Destrieux + TRACULA),
-             views.ts (panels), structures.ts (names, aliases, parcels, decks)
+             views.ts (panels), structures.ts (names, aliases, parcels, decks),
+             functions.ts (what each region does)
   viz/       BrainView.tsx — draws a panel and lights parcels
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
              scoring.ts (summaries), daily.ts (daily seed, numbering, share text),
+             facts.ts (which region's function to show, without spoilers),
              useGame.ts (dealing, clocks, reveal timer, auto-pause)
   input/     TypingLine.tsx — the single input; practice letter rendering
+             Keyboard.tsx + keyLayout.ts — the on-screen keyboard and its next-key logic
   storage/   progress.ts — localStorage: stats, personal bests, recent sessions, daily attempts, settings
   ui/        header, config bar, stage, feedback, results, settings
   ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults

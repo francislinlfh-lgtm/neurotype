@@ -23,6 +23,10 @@ export interface RecentSession {
 export interface Settings {
   /** Weight question order toward structures missed in Recall. */
   adaptive: boolean;
+  /** Show the on-screen keyboard under the game. */
+  keyboard: boolean;
+  /** Show what each region does while playing. */
+  regionFunctions: boolean;
 }
 
 export interface Progress {
@@ -57,7 +61,7 @@ export interface DailyEntry {
 export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'time60' };
 
 export function emptyProgress(): Progress {
-  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true }, stats: {}, bests: {}, combos: {}, recent: [], daily: {} };
+  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true }, stats: {}, bests: {}, combos: {}, recent: [], daily: {} };
 }
 
 function isConfig(c: unknown): c is Config {
@@ -100,7 +104,11 @@ export function loadProgress(): Progress {
     return {
       v: 1,
       config: isConfig(p.config) ? p.config : base.config,
-      settings: { adaptive: typeof p.settings?.adaptive === 'boolean' ? p.settings.adaptive : true },
+      settings: {
+        adaptive: typeof p.settings?.adaptive === 'boolean' ? p.settings.adaptive : true,
+        keyboard: typeof p.settings?.keyboard === 'boolean' ? p.settings.keyboard : true,
+        regionFunctions: typeof p.settings?.regionFunctions === 'boolean' ? p.settings.regionFunctions : true,
+      },
       stats: p.stats && typeof p.stats === 'object' ? p.stats : {},
       bests: p.bests && typeof p.bests === 'object' ? p.bests : {},
       combos: p.combos && typeof p.combos === 'object' ? p.combos : {},

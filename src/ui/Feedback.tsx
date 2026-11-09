@@ -73,7 +73,7 @@ export function Feedback({ state, best = null }: { state: State; best?: string |
   }
 
   return (
-    <div className="mt-3 h-6 text-center text-sm" role="status" aria-live="polite">
+    <div className="mt-3 h-6 text-center text-sm short:mt-1" role="status" aria-live="polite">
       {content}
     </div>
   );

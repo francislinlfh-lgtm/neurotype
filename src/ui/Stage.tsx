@@ -1,9 +1,12 @@
 import type { Dispatch, RefObject } from 'react';
 import { VIEWS } from '../anatomy/views';
 import { activeMs, currentStructure, questionLimit, timeLimitMs, type Action, type State } from '../game/machine';
+import { Keyboard } from '../input/Keyboard';
+import { nextKeyId } from '../input/keyLayout';
 import { TypingLine } from '../input/TypingLine';
 import { BrainView } from '../viz/BrainView';
 import { Feedback } from './Feedback';
+import { RegionFact } from './RegionFact';
 import { rushTrail } from '../game/scoring';
 import { RushHud } from './rush/RushHud';
 import { RushTrail } from './rush/RushTrail';
@@ -18,9 +21,11 @@ interface Props {
   onRestart: () => void;
   /** Personal-best label for the current settings, shown before a Rush starts. */
   best: string | null;
+  keyboard: boolean;
+  regionFunctions: boolean;
 }
 
-export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange, onRestart, best }: Props) {
+export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange, onRestart, best, keyboard, regionFunctions }: Props) {
   const s = currentStructure(state);
   const view = VIEWS[s.view];
   const practice = state.config.mode === 'practice';
@@ -38,6 +43,9 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
       ? String(Math.max(0, Math.ceil((limit - activeMs(state, clock)) / 1000)))
       : `${Math.min(state.records.length + (revealed ? 0 : 1), count ?? 0)}/${count}`;
 
+  // The keyboard only points at the next key when the answer is already on screen.
+  const hint = paused || state.status === 'finished' ? null : revealed ? (rush ? null : 'enter') : practice ? nextKeyId(s.name, state.input) : null;
+
   // The accessible label never names the structure in Recall.
   const label = practice ? `${view.caption}; highlighted: ${s.name}` : `${view.caption}; one structure highlighted`;
 
@@ -54,7 +62,7 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
       )}
 
       <div className={`relative mt-2 w-full max-w-[52rem] transition-[filter,opacity] duration-200 ${paused ? 'opacity-30 blur-sm' : ''}`}>
-        <div className="mx-auto aspect-[1.1] max-h-[clamp(200px,47vh,500px)] w-full sm:aspect-[1.45]">
+        <div className="stage-figure mx-auto aspect-[1.1] w-full sm:aspect-[1.45]" data-kb={keyboard || undefined} data-rush={rush || undefined}>
           <BrainView view={s.view} highlight={s.parcels} tone={revealed ? (rush ? 'missed' : 'revealed') : 'target'} fast={rush} label={label} className="h-full w-full" />
         </div>
         <p className="m-0 mt-1 text-center text-xs text-sub">
@@ -68,7 +76,7 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
         )}
       </div>
 
-      <div className={`mt-8 w-full transition-[filter,opacity] duration-200 ${paused ? 'opacity-30 blur-sm' : ''}`}>
+      <div className={`stage-answer mt-8 w-full transition-[filter,opacity] duration-200 ${paused ? 'opacity-30 blur-sm' : ''}`} data-kb={keyboard || undefined}>
         <div className="relative">
           {rush && state.gain && (
             // The answer just given drifts up and fades as the next region lands.
@@ -78,8 +86,9 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
           )}
           <TypingLine state={state} dispatch={dispatch} inputRef={inputRef} focused={focused} onFocusChange={onFocusChange} />
         </div>
+        {regionFunctions && <RegionFact state={state} />}
         <Feedback state={state} best={best} />
-        <div className="mt-3 flex items-center justify-center gap-6 text-sm">
+        <div className="mt-3 flex items-center justify-center gap-6 text-sm short:mt-0">
           <button
             type="button"
             onClick={restartLocked ? undefined : onRestart}
@@ -102,6 +111,7 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
             {revealed && !rush ? 'next' : 'skip'}
           </button>
         </div>
+        {keyboard && <Keyboard hint={hint} />}
       </div>
 
       {paused && (
