@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { dayNumber } from '../game/daily';
-import { currentStructure, type State } from '../game/machine';
+import { namedGuess } from '../game/facts';
+import { currentStructure, letterPattern, type State } from '../game/machine';
 
 /** One quiet line under the input. Fixed height so nothing below it jumps. */
 export function Feedback({ state, best = null }: { state: State; best?: string | null }) {
@@ -22,10 +23,26 @@ export function Feedback({ state, best = null }: { state: State; best?: string |
   } else if (state.phase === 'revealed') {
     content = <span className="text-sub">answer shown · enter to continue</span>;
   } else if (fb?.kind === 'wrong') {
+    const guess = namedGuess(state);
+    const why = !fb.namedOther
+      ? 'not recognised'
+      : guess?.kind === 'same'
+        ? 'that’s the one in red'
+        : guess?.kind === 'other'
+          ? 'that’s on another view, shown top right'
+          : guess?.kind === 'part'
+            ? 'that’s only part of it'
+            : 'that’s a different structure';
     content = (
       <span key={fb.nonce} className="inline-block animate-shake">
         <span className="text-error line-through decoration-error/60">{fb.guess}</span>
-        <span className="text-sub"> · {fb.namedOther ? 'that’s a different structure' : 'not recognised'}</span>
+        <span className="text-sub"> · {why}</span>
+      </span>
+    );
+  } else if (fb?.kind === 'letters') {
+    content = (
+      <span key={fb.nonce} className="animate-fade-in text-sub">
+        hint · <span className="tracking-[0.12em] text-text/85">{letterPattern(currentStructure(state).name, state.letters)}</span>
       </span>
     );
   } else if (fb?.kind === 'unrecognised') {
@@ -51,6 +68,13 @@ export function Feedback({ state, best = null }: { state: State; best?: string |
     content = (
       <span key={fb.nonce} className="inline-block animate-shake text-sub">
         finish typing {currentStructure(state).name}
+      </span>
+    );
+  } else if (state.status === 'ready' && state.config.review) {
+    content = (
+      <span className="text-dim">
+        review · {state.config.mode === 'practice' ? 'type each term you missed' : 'name each region you missed'}
+        <span className="hidden sm:inline"> · no clock</span>
       </span>
     );
   } else if (state.status === 'ready' && rush && state.day !== null) {

@@ -33,6 +33,7 @@ Lateral figures show the left hemisphere; medial figures the right.
 | type | starts the session (the clock waits for your first keystroke) |
 | `enter` | submit (recall), or continue after a skipped answer is shown |
 | `shift` + `enter` | skip: recall and rush show the answer, then ask that structure again a few questions later |
+| `?` | recall: reveal the next letter of the answer (up to half of it); costs the first-try credit |
 | `esc` | pause / resume (the session also pauses when the tab is hidden) |
 | `tab` + `enter` | restart (not once a daily challenge has started) |
 | any letter | brings focus back to the answer field |
@@ -45,13 +46,29 @@ are buttons.
 An on-screen keyboard sits under the game, with keys tinted by the finger that strikes them. It
 lights up as you press keys. In practice it also pulses on the next key, and asks for backspace
 after a wrong letter. Recall and rush never point at a key, because that would give away the
-answer. It's hidden on touch screens and in windows under 700px tall.
+answer, so there the keyboard is drawn smaller to give the figure more room. It's hidden on
+touch screens and in windows under 700px tall.
 
-A line under the answer says what the region does. Practice shows it for the region you're
-typing. Recall and rush show it for the region you just answered, and stay quiet if that line
-would name the question on screen.
+Notes under the answer say how to find the region (relative to landmarks drawn in that view)
+and what it does:
 
-Both can be turned off in settings.
+- **practice** shows both for the region you're typing.
+- **recall**, once an answer is shown after a skip, shows both for that region.
+- **recall**, after a wrong name, says where the structure you named really is. The figure
+  shows it in red when it's on the same view (only the part outside the answer), or as a
+  small figure in the top-right corner when it's asked on a different view.
+- otherwise, recall and rush show what the previous answer does, labelled **previous answer**,
+  and stay quiet if that line would name the question on screen.
+
+A region answered only after a wrong name or a letter hint comes back a few questions later,
+marked **again · missed earlier**, so you can check it sticks without help.
+
+Figures carry orientation letters beside them: A/P on every lateral, medial, sagittal and axial
+view, and L/R on coronal and axial sections (worked out from the atlas's own left and right
+parcels). Small highlights (thin tracts, the caudate, the fourth ventricle) get a soft ring so
+they can be found at a glance.
+
+The keyboard and the notes can each be turned off in settings.
 
 ## Run it
 
@@ -126,7 +143,9 @@ listed by atlas id in [`src/anatomy/structures.ts`](src/anatomy/structures.ts).
 The one-line region functions in [`src/anatomy/functions.ts`](src/anatomy/functions.ts) are
 simplified summaries of standard neuroanatomy. Most regions do more than a line can say, sulci
 and ventricles are described by what they mark or hold, and the gyrus rectus says plainly that
-its role is unclear.
+its role is unclear. The location lines in [`src/anatomy/landmarks.ts`](src/anatomy/landmarks.ts)
+are keyed by structure id, because the same name can be asked on different views, and describe
+each region relative to neighbours drawn on its own figure.
 
 How the label-to-highlight mapping is checked:
 
@@ -199,7 +218,7 @@ comes twice in a row. You can turn this off in settings. The daily challenge nev
 | event | what happens |
 | ----- | ------------ |
 | correct | 100 points × combo multiplier, and the next region appears at once. The answer you typed drifts up and fades as the next one lands. |
-| combo | ×1 for 1–4 in a row, ×2 from the 5th, ×3 from the 10th, ×4 from the 20th. Reaching a new multiplier (and every 10 after 20) gets a brief pop and a taller bar in the trail. |
+| combo | ×1 for 1–4 in a row, ×2 from the 5th, ×3 from the 10th, ×4 from the 20th. A thin bar under the combo fills toward the next multiplier. Reaching a new multiplier (and every 10 after 20) shows the multiplier large beside the figure, pops the combo, and gets a taller bar in the trail. |
 | wrong structure named | A miss. The combo resets, the answer is shown for 0.9 s (Enter can't skip this), and the region comes back four questions later. The first correct answer for it after that is worth 50 instead of 100. |
 | skip (`shift` + `enter`) | Same as a miss: no free skips to protect a combo. |
 | text that names no structure | A typing slip. The text stays so you can fix it, with no penalty and no combo loss. Slips are reported separately in the results. |
@@ -211,9 +230,19 @@ a row of short bars marks the run so far: accent for identified, red for missed,
 skipped. Each answer adds one on the right.
 
 The results screen compares the run with your personal best for that deck (score and longest
-combo, both stored locally) and shows how far off you were. It lists earlier scores, shows each
-missed region as a small figure with what you typed, and focuses **play again** so Enter starts
-another run.
+combo, both stored locally) and shows how far off you were. It lists earlier scores and shows
+each missed region as a small figure with what you typed and how to find it. When anything was
+missed, **review mistakes** is focused so Enter starts a review (see below); otherwise it's
+**play again**.
+
+## Review mistakes
+
+Every results screen with misses offers **review mistakes (n)**. It deals only those regions,
+shuffled, with no clock: rush and recall misses are reviewed in recall, and practice terms in
+practice. A region skipped or missed again comes back within the review, up to three times in
+all. The counter reads `review 2/5` for regions answered so far. Reviews update the
+per-structure stats behind adaptive order, but never set a personal best or appear in your
+recent scores. Restarting, or picking a mode or deck, goes back to your usual settings.
 
 **Why scores can't be inflated.**
 
@@ -270,16 +299,17 @@ replay. There is no server, so nothing stops that, and the shared text is self-r
 src/
   anatomy/   atlas.generated.ts (DK + aseg geometry), atlas-extra.generated.ts (Destrieux + TRACULA),
              views.ts (panels), structures.ts (names, aliases, parcels, decks),
-             functions.ts (what each region does)
-  viz/       BrainView.tsx — draws a panel and lights parcels
+             functions.ts (what each region does), landmarks.ts (how to find it)
+  viz/       BrainView.tsx — draws a panel, lights parcels, marks orientation
+             geometry.ts — rough path areas (for the small-highlight ring) and left/right sides
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
              scoring.ts (summaries), daily.ts (daily seed, numbering, share text),
-             facts.ts (which region's function to show, without spoilers),
+             facts.ts (the notes under the answer, without spoilers; where a wrong name points),
              useGame.ts (dealing, clocks, reveal timer, auto-pause)
   input/     TypingLine.tsx — the single input; practice letter rendering
              Keyboard.tsx + keyLayout.ts — the on-screen keyboard and its next-key logic
   storage/   progress.ts — localStorage: stats, personal bests, recent sessions, daily attempts, settings
-  ui/        header, config bar, stage, feedback, results, settings
+  ui/        header, config bar, stage, feedback, results, missed-region cards, settings
   ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults
 scripts/build-atlas.mjs — regenerates the atlas module from a python-ggseg checkout
 ```

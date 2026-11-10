@@ -6,9 +6,10 @@ type Press = 'plain' | 'good' | 'bad';
 /**
  * A picture of the keyboard, with keys tinted by the finger that strikes them. It lights up
  * as keys go down, and `hint` marks the key to press next. It is decorative: the real input
- * is the text field, so screen readers skip it.
+ * is the text field, so screen readers skip it. `compact` is for recall and rush, where
+ * there is no next key to point at.
  */
-export function Keyboard({ hint }: { hint: string | null }) {
+export function Keyboard({ hint, compact = false }: { hint: string | null; compact?: boolean }) {
   const [pressed, setPressed] = useState<Readonly<Record<string, Press>>>({});
   // A keydown fires before the input updates, so this is still the key that was being asked for.
   const hintRef = useRef(hint);
@@ -45,7 +46,7 @@ export function Keyboard({ hint }: { hint: string | null }) {
   }, []);
 
   return (
-    <div className="kb-wrap mx-auto mt-4 w-full max-w-[40rem] short:mt-1" aria-hidden>
+    <div className="kb-wrap mx-auto mt-4 w-full max-w-[40rem] short:mt-1" data-compact={compact || undefined} aria-hidden>
       <div className="kb">
         {ROWS.map((row, r) => (
           <div key={r} className="kb-row" style={{ gridTemplateColumns: `repeat(${ROW_UNITS * 4}, 1fr)` }}>

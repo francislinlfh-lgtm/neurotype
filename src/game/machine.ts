@@ -55,6 +55,10 @@ export interface State {
   slips: number;
   keystrokes: number;
   correctKeystrokes: number;
+  /** Recall: how many leading letters of the answer have been revealed as a hint. */
+  letters: number;
+  /** Recall/Rush: canonical names of other structures named for this question. */
+  confused: string[];
   feedback: Feedback | null;
   nonce: number;
   records: QuestionRecord[];
@@ -77,6 +81,7 @@ export type Action =
   | { type: 'input'; value: string; now: number }
   | { type: 'submit'; index: number; now: number }
   | { type: 'skip'; index: number; now: number }
+  | { type: 'hint'; index: number; now: number }
   | { type: 'advance'; index: number; now: number }
   | { type: 'pause'; now: number }
   | { type: 'resume'; now: number }
@@ -84,6 +89,28 @@ export type Action =
 
 /** How many questions later a skipped (or, in Rush, missed) structure comes back. */
 export const REQUEUE_GAP = 4;
+/** A review session asks each structure at most this many times. */
+export const REVIEW_MAX_ASKS = 3;
+
+/** Recall hints reveal at most this many leading letters: half the name, rounded up. */
+export function maxLetters(name: string): number {
+  return Math.ceil(name.replace(/[^a-z0-9]/gi, '').length / 2);
+}
+
+/**
+ * The answer with its first `letters` letters shown and the rest blanked, word lengths kept:
+ * "pu_____", "ca______ ________".
+ */
+export function letterPattern(name: string, letters: number): string {
+  let shown = 0;
+  return [...name]
+    .map((ch) => {
+      if (!/[a-z0-9]/i.test(ch)) return ch;
+      shown++;
+      return shown <= letters ? ch : '_';
+    })
+    .join('');
+}
 
 export function initialState(config: Config, order: string[], day: string | null = null): State {
   return {
@@ -104,6 +131,8 @@ export function initialState(config: Config, order: string[], day: string | null
     slips: 0,
     keystrokes: 0,
     correctKeystrokes: 0,
+    letters: 0,
+    confused: [],
     feedback: null,
     nonce: 0,
     records: [],
@@ -125,6 +154,20 @@ export function currentStructure(state: State): Structure {
   return s;
 }
 
+/** The structure on screen was missed, or needed help, earlier in this session. */
+export function isRetry(state: State): boolean {
+  const id = state.order[state.index];
+  return state.records.some((r) => r.structureId === id && (r.outcome !== 'correct' || r.wrong > 0 || r.hints > 0));
+}
+
+/** Review sessions: how many of the structures under review have been answered. */
+export function reviewProgress(state: State): { done: number; total: number } | null {
+  const ids = state.config.review;
+  if (!ids) return null;
+  const done = new Set(state.records.filter((r) => r.outcome === 'correct').map((r) => r.structureId));
+  return { done: ids.filter((id) => done.has(id)).length, total: ids.length };
+}
+
 /** Active (unpaused) milliseconds since the session started. */
 export function activeMs(state: State, now: number): number {
   if (state.endedAt !== null) return state.endedAt;
@@ -139,7 +182,8 @@ export function timeLimitMs(state: State): number | null {
 }
 
 export function questionLimit(state: State): number | null {
-  if (state.config.mode === 'rush') return null;
+  // A review runs until its (short) order is used up.
+  if (state.config.mode === 'rush' || state.config.review) return null;
   return LENGTHS[state.config.length].questions ?? null;
 }
 
@@ -172,11 +216,12 @@ function record(state: State, now: number, outcome: QuestionRecord['outcome'], e
     keystrokes: state.keystrokes,
     correctKeystrokes: state.correctKeystrokes,
     partialChars: 0,
+    ...(state.confused.length ? { confused: state.confused } : {}),
     ...extra,
   };
 }
 
-const freshQuestion = { input: '', wrong: 0, hints: 0, slips: 0, keystrokes: 0, correctKeystrokes: 0, phase: 'answering' as const };
+const freshQuestion = { input: '', wrong: 0, hints: 0, slips: 0, keystrokes: 0, correctKeystrokes: 0, letters: 0, confused: [] as string[], phase: 'answering' as const };
 
 /** Move to the next question, or finish if the session is complete. */
 function moveOn(state: State, now: number, feedback: Feedback | null): State {
@@ -199,7 +244,7 @@ function finishOnTime(state: State, limitMs: number): State {
   let records = state.records;
   // A question that was on screen when time ran out is kept only if the player touched it,
   // so its keystrokes still count toward Practice accuracy. It is never an error.
-  if (state.phase === 'answering' && (state.keystrokes > 0 || state.wrong > 0 || state.hints > 0 || state.slips > 0)) {
+  if (state.phase === 'answering' && (state.keystrokes > 0 || state.wrong > 0 || state.hints > 0 || state.slips > 0 || state.letters > 0)) {
     const s = currentStructure(state);
     records = [
       ...records,
@@ -213,13 +258,21 @@ function finishOnTime(state: State, limitMs: number): State {
         keystrokes: state.keystrokes,
         correctKeystrokes: state.correctKeystrokes,
         partialChars: state.config.mode === 'practice' ? correctPrefix(state.input, s.name) : 0,
+        ...(state.confused.length ? { confused: state.confused } : {}),
       },
     ];
   }
   return { ...state, records, status: 'finished', endedAt: end, phase: 'answering', feedback: null };
 }
 
-function requeue(order: string[], index: number, id: string): string[] {
+function requeue(order: string[], index: number, id: string, review = false): string[] {
+  // A review is short: come back sooner, and give up on a structure after a few tries.
+  if (review) {
+    if (order.filter((x) => x === id).length >= REVIEW_MAX_ASKS) return order;
+    const at = Math.min(order.length, index + 1 + Math.min(REQUEUE_GAP, Math.max(1, order.length - index - 1)));
+    if (order.slice(index + 1, at).includes(id)) return order;
+    return [...order.slice(0, at), id, ...order.slice(at)];
+  }
   const at = Math.min(order.length, index + 1 + REQUEUE_GAP);
   // Skip if the structure is already coming up soon anyway.
   if (order.slice(index + 1, at + 1).includes(id)) return order;
@@ -249,9 +302,16 @@ function rushCorrect(state: State, now: number, s: Structure, nonce: number, spe
 }
 
 /** A miss (wrong structure named) or a skip: combo resets and the answer is shown. */
-function rushMiss(state: State, now: number, outcome: 'missed' | 'skipped', guess: string, nonce: number): State {
+function rushMiss(state: State, now: number, outcome: 'missed' | 'skipped', guess: string, nonce: number, named?: string): State {
   const s = currentStructure(state);
-  const rec = record(state, now, outcome, { wrong: outcome === 'missed' ? 1 : 0, points: 0, combo: 0, slips: state.slips, ...(guess ? { guess } : {}) });
+  const rec = record(state, now, outcome, {
+    wrong: outcome === 'missed' ? 1 : 0,
+    points: 0,
+    combo: 0,
+    slips: state.slips,
+    ...(guess ? { guess } : {}),
+    ...(named ? { confused: [named] } : {}),
+  });
   return {
     ...state,
     nonce,
@@ -369,7 +429,7 @@ export function reducer(state: State, action: Action): State {
           case 'related':
             return { ...state, nonce, input: '', hints: state.hints + 1, feedback: { kind: 'hint', text: verdict.hint, guess, nonce } };
           case 'wrong':
-            if (verdict.namedOther) return rushMiss(state, action.now, 'missed', guess, nonce);
+            if (verdict.namedOther) return rushMiss(state, action.now, 'missed', guess, nonce, verdict.named);
             // Not a structure at all: a typing slip. Keep the text so it can be fixed.
             return { ...state, nonce, slips: state.slips + 1, feedback: { kind: 'unrecognised', nonce } };
         }
@@ -381,14 +441,27 @@ export function reducer(state: State, action: Action): State {
         case 'correct': {
           const rec = record(state, action.now, 'correct', verdict.spelling ? { spelling: verdict.typed } : {});
           const fb: Feedback | null = verdict.spelling ? { kind: 'spelling', typed: verdict.typed, correct: s.name, nonce } : null;
-          return next({ ...state, nonce }, action.now, rec, fb);
+          // Got there only after a wrong name or a letter hint: ask again a few questions
+          // later, to check it sticks without help.
+          const order = state.wrong > 0 || state.letters > 0 ? requeue(state.order, state.index, s.id, !!state.config.review) : state.order;
+          return next({ ...state, nonce, order }, action.now, rec, fb);
         }
         // Rejected answers clear the input (retyping is faster than editing) and are echoed
         // back in the feedback line so the player can see what they tried.
         case 'related':
           return { ...state, nonce, input: '', hints: state.hints + 1, feedback: { kind: 'hint', text: verdict.hint, guess, nonce } };
-        case 'wrong':
-          return { ...state, nonce, input: '', wrong: state.wrong + 1, feedback: { kind: 'wrong', namedOther: verdict.namedOther, guess, nonce } };
+        case 'wrong': {
+          const { named } = verdict;
+          const confused = named && !state.confused.includes(named) ? [...state.confused, named] : state.confused;
+          return {
+            ...state,
+            nonce,
+            input: '',
+            wrong: state.wrong + 1,
+            confused,
+            feedback: { kind: 'wrong', namedOther: verdict.namedOther, guess, nonce, ...(named ? { named } : {}) },
+          };
+        }
       }
       return state;
     }
@@ -408,10 +481,21 @@ export function reducer(state: State, action: Action): State {
         revealedAt: activeMs(st, action.now),
         input: '',
         feedback: null,
-        order: requeue(st.order, st.index, s.id),
+        order: requeue(st.order, st.index, s.id, !!st.config.review),
         // The record is committed now; `advance` only moves on.
         records: [...st.records, rec],
       };
+    }
+
+    case 'hint': {
+      // Recall only: a step between copying the name (Practice) and recalling it unaided.
+      if (state.config.mode !== 'recall' || action.index !== state.index || state.phase !== 'answering') return state;
+      if (state.status !== 'running' && state.status !== 'ready') return state;
+      if (state.letters >= maxLetters(currentStructure(state).name)) return state;
+      const st = state.status === 'ready' ? start(state, action.now) : state;
+      const nonce = st.nonce + 1;
+      // The first letter costs the first-try credit, like any other help.
+      return { ...st, nonce, letters: st.letters + 1, hints: st.letters === 0 ? st.hints + 1 : st.hints, feedback: { kind: 'letters', nonce } };
     }
 
     case 'advance': {

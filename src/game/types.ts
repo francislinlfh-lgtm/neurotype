@@ -10,6 +10,12 @@ export interface Config {
   length: LengthId;
   /** Rush only: today's daily challenge instead of a free run. */
   daily?: boolean;
+  /**
+   * A review of the regions missed in the session just played: these structure ids, untimed,
+   * each until it has been answered (or asked three times). Never saved as the player's
+   * settings and never sets a personal best.
+   */
+  review?: readonly string[];
 }
 
 export const LENGTHS: Record<LengthId, { label: string; timeMs?: number; questions?: number }> = {
@@ -61,6 +67,8 @@ export interface QuestionRecord {
   spelling?: string;
   /** Rush: the wrong structure that was named. */
   guess?: string;
+  /** Recall/Rush: canonical names of the other structures this one was mistaken for. */
+  confused?: string[];
   /** Rush: unrecognised submissions (typing slips), never counted as errors. */
   slips?: number;
   /** Rush: points earned, and the combo after this question. */
@@ -76,7 +84,10 @@ export interface QuestionRecord {
 }
 
 export type Feedback =
-  | { kind: 'wrong'; namedOther: boolean; guess: string; nonce: number }
+  /** `named`: the structure the guess names, so it can be pointed out on the figure. */
+  | { kind: 'wrong'; namedOther: boolean; named?: string; guess: string; nonce: number }
+  /** Recall: the first letters of the answer were revealed (see State.letters). */
+  | { kind: 'letters'; nonce: number }
   | { kind: 'hint'; text: string; guess: string; nonce: number }
   | { kind: 'spelling'; typed: string; correct: string; nonce: number }
   | { kind: 'incomplete'; nonce: number }

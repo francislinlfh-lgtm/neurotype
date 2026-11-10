@@ -1,11 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { DECKS, findStructure, type DeckId } from '../../anatomy/structures';
-import { VIEWS } from '../../anatomy/views';
+import { DECKS, type DeckId } from '../../anatomy/structures';
 import { msUntilNextDay } from '../../game/daily';
 import { formatScore, splitRegions, type RegionResult, type RushSummary } from '../../game/scoring';
 import type { RushComparison } from '../../storage/progress';
-import { BrainView } from '../../viz/BrainView';
 import { pct, secs } from '../format';
+import { MissedCard } from '../MissedCard';
 import { RushTrail } from './RushTrail';
 
 /** Daily challenge results replace "play again" with sharing and the time to the next one. */
@@ -24,16 +23,19 @@ interface Props {
   /** Earlier scores on this deck, newest first. */
   previous: string[];
   onRestart: () => void;
+  /** Start a review of these structure ids. */
+  onReview: (ids: string[]) => void;
   daily?: DailyInfo;
 }
 
 /** How many missed regions get a thumbnail; any beyond this are listed by name. */
 const THUMBS = 6;
 
-export function RushResults({ deck, summary, outcome, previous, onRestart, daily }: Props) {
+export function RushResults({ deck, summary, outcome, previous, onRestart, onReview, daily }: Props) {
   const restartRef = useRef<HTMLButtonElement>(null);
   useEffect(() => restartRef.current?.focus(), []);
   const { strong, weak } = splitRegions(summary);
+  const missed = weak.map((r) => r.structureId);
   const prev = outcome?.previousBest ?? null;
   const [shared, setShared] = useState<'idle' | 'copied' | 'failed'>('idle');
 
@@ -124,7 +126,7 @@ export function RushResults({ deck, summary, outcome, previous, onRestart, daily
           <>
             <ul className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-5 p-0 sm:grid-cols-3">
               {weak.slice(0, THUMBS).map((r) => (
-                <MissedCard key={r.structureId} region={r} />
+                <MissedCard key={r.structureId} region={r} detail={missDetail(r)} />
               ))}
             </ul>
             {weak.length > THUMBS && (
@@ -148,17 +150,23 @@ export function RushResults({ deck, summary, outcome, previous, onRestart, daily
       )}
 
       <div className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-3">
+        {/* The most useful next step goes first: share a daily, otherwise go over what was missed. */}
         <button
           ref={restartRef}
           type="button"
-          onClick={daily ? share : onRestart}
+          onClick={daily ? share : missed.length ? () => onReview(missed) : onRestart}
           className="rounded bg-raised px-4 py-2 text-text transition-colors hover:bg-line/60 focus-visible:outline-accent"
         >
-          {daily ? 'copy result' : 'play again'}
+          {daily ? 'copy result' : missed.length ? `review mistakes (${missed.length})` : 'play again'}
         </button>
         <span className={`text-sm ${shared === 'copied' ? 'text-accent' : 'text-dim'}`} role="status">
           {shared === 'copied' ? 'copied' : 'enter'}
         </span>
+        {missed.length > 0 && (
+          <button type="button" onClick={daily ? () => onReview(missed) : onRestart} className="rounded px-3 py-2 text-sub transition-colors hover:text-text">
+            {daily ? `review mistakes (${missed.length})` : 'play again'}
+          </button>
+        )}
         {previous.length > 0 && (
           <span className="text-sm text-dim tabular-nums sm:ml-auto">
             previous <span className="text-sub">{previous.slice(0, 5).join(' · ')}</span>
@@ -200,23 +208,13 @@ function NextDaily() {
   );
 }
 
-function MissedCard({ region }: { region: RegionResult }) {
-  const s = findStructure(region.structureId);
-  if (!s) return null;
+/** "you said “frontal” · got it later" */
+function missDetail(region: RegionResult): string {
   const parts: string[] = [];
   // Distinct wrong names, most recent first, so a repeated confusion shows once.
   const guesses = [...new Set([...region.guesses].reverse())];
   if (guesses.length) parts.push(`you said ${guesses.slice(0, 2).map((g) => `“${g}”`).join(', ')}`);
   if (region.skipped) parts.push(region.skipped > 1 ? `skipped ×${region.skipped}` : 'skipped');
   if (region.correct > 0) parts.push('got it later');
-  const detail = parts.join(' · ') || 'missed';
-  return (
-    <li>
-      <div className="aspect-[1.45] w-full">
-        <BrainView view={s.view} highlight={s.parcels} label={`${VIEWS[s.view].caption}; ${s.name}`} className="h-full w-full" />
-      </div>
-      <div className="mt-1.5 text-sm text-text">{s.name}</div>
-      <div className="text-xs text-sub">{detail}</div>
-    </li>
-  );
+  return parts.join(' · ') || 'missed';
 }

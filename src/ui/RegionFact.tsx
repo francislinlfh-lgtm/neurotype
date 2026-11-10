@@ -1,17 +1,33 @@
 import { visibleFact } from '../game/facts';
 import type { State } from '../game/machine';
 
-/** What a region does. Room for it is always reserved, so nothing jumps when it changes. */
+/**
+ * Notes under the answer: where the region is, then what it does. Room for them is always
+ * reserved (two lines; one in Rush on wide screens), so nothing jumps when they change.
+ */
 export function RegionFact({ state }: { state: State }) {
   const fact = visibleFact(state);
+  const rush = state.config.mode === 'rush';
   return (
-    <p className="m-0 mx-auto mt-2 min-h-10 max-w-[58rem] text-center text-sm leading-5 text-sub lg:min-h-5">
+    <div className={`mx-auto mt-2 min-h-10 max-w-[58rem] text-center text-sm leading-5 ${rush ? 'lg:min-h-5' : ''}`}>
       {fact && (
-        <span key={fact.key} className="animate-fade-in">
-          {fact.name && <span className="text-text/85">{fact.name} · </span>}
-          {fact.text}
-        </span>
+        <div key={fact.key} className="animate-fade-in">
+          {(fact.where || fact.label) && (
+            <p className="m-0 text-sub">
+              {fact.label && <span className="text-dim">{fact.label} · </span>}
+              {fact.name && <span className={fact.label === 'you named' ? 'text-error/90' : 'text-text/85'}>{fact.name}</span>}
+              {fact.name && (fact.where || fact.text) && ' · '}
+              {fact.where ?? (fact.label ? fact.text : null)}
+            </p>
+          )}
+          {fact.text && !fact.label && (
+            <p className={`m-0 ${fact.where ? 'text-dim' : 'text-sub'}`}>
+              {!fact.where && fact.name && <span className="text-text/85">{fact.name} · </span>}
+              {fact.text}
+            </p>
+          )}
+        </div>
       )}
-    </p>
+    </div>
   );
 }

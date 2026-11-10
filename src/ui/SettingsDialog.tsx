@@ -60,8 +60,8 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
         </Row>
 
         <Row
-          title="region functions"
-          body="What each region does. Practice shows it as you type. Recall and rush show it after you answer, so it never gives away the name."
+          title="region notes"
+          body="How to find each region and what it does. Practice shows them as you type. Recall and rush show them once the answer is out (and where a wrong name really is), so they never give the name away."
         >
           <Toggle on={settings.regionFunctions} onToggle={() => onChange({ ...settings, regionFunctions: !settings.regionFunctions })} />
         </Row>
@@ -101,7 +101,8 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
             follow FreeSurfer’s Desikan-Killiany lobe mapping.
           </p>
           <p className="m-0 mt-2">
-            Region functions are simplified one-line summaries of standard neuroanatomy; most regions do more than a line can say.
+            Region notes (how to find a region and what it does) are simplified one-line summaries of standard neuroanatomy;
+            most regions do more than a line can say.
             Neurotype is a study aid, not a clinical tool.
           </p>
           <ul className="mt-3 mb-0 list-none space-y-2 p-0 text-xs">

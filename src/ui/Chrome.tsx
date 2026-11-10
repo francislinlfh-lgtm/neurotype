@@ -92,12 +92,13 @@ function Key({ children }: { children: ReactNode }) {
   return <kbd className="rounded bg-raised px-1.5 py-0.5 font-mono text-[0.7rem] text-sub">{children}</kbd>;
 }
 
-export function Footer({ onSources, quiet }: { onSources: () => void; quiet: boolean }) {
+export function Footer({ onSources, quiet, mode }: { onSources: () => void; quiet: boolean; mode: Mode }) {
   return (
     <footer className={`flex flex-col items-center gap-3 text-xs text-dim transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`}>
       <div className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:[@media(pointer:fine)]:flex">
         <span><Key>enter</Key> submit</span>
         <span><Key>shift</Key> + <Key>enter</Key> skip</span>
+        {mode === 'recall' && <span><Key>?</Key> hint</span>}
         <span><Key>esc</Key> pause</span>
         <span><Key>tab</Key> + <Key>enter</Key> restart</span>
       </div>

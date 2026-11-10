@@ -39,8 +39,8 @@ describe('judge', () => {
   });
 
   it('flags naming a different structure', () => {
-    expect(judge('parietal lobe', frontal, CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
-    expect(judge('thalamus', frontal, CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+    expect(judge('parietal lobe', frontal, CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'parietal lobe' });
+    expect(judge('thalamus', frontal, CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'thalamus' });
     expect(judge('banana', frontal, CATALOG)).toEqual({ kind: 'wrong', namedOther: false });
   });
 
@@ -50,9 +50,9 @@ describe('judge', () => {
   });
 
   it('does not let a typo land on the target when it is a real other structure', () => {
-    expect(judge('cuneus', S('precuneus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
-    expect(judge('precentral gyrus', S('postcentral-gyrus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
-    expect(judge('3rd ventricle', S('fourth-ventricle'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+    expect(judge('cuneus', S('precuneus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'cuneus' });
+    expect(judge('precentral gyrus', S('postcentral-gyrus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'precentral gyrus' });
+    expect(judge('3rd ventricle', S('fourth-ventricle'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'third ventricle' });
   });
 
   it('resolves a typo to the strictly nearest structure, and rejects ties', () => {
@@ -73,7 +73,7 @@ describe('judge', () => {
   });
 
   it('a functional name of a different structure is a misidentification', () => {
-    expect(judge('primary motor cortex', S('postcentral-gyrus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+    expect(judge('primary motor cortex', S('postcentral-gyrus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'precentral gyrus' });
   });
 });
 
@@ -86,8 +86,8 @@ describe('judge: sulci and tracts', () => {
   });
 
   it('a gyrus is not its neighbouring sulcus', () => {
-    expect(judge('precentral gyrus', S('precentral-sulcus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
-    expect(judge('superior temporal gyrus', S('superior-temporal-sulcus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+    expect(judge('precentral gyrus', S('precentral-sulcus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'precentral gyrus' });
+    expect(judge('superior temporal gyrus', S('superior-temporal-sulcus'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'superior temporal gyrus' });
   });
 
   it('the cortex and the sulcus it lines point at each other with hints', () => {
@@ -98,7 +98,7 @@ describe('judge: sulci and tracts', () => {
   it('naming the whole cingulum for its parahippocampal part earns a hint, not a miss', () => {
     expect(judge('cingulum', S('parahippocampal-cingulum'), CATALOG).kind).toBe('related');
     expect(judge('cingulum', S('cingulum'), CATALOG).kind).toBe('correct');
-    expect(judge('parahippocampal cingulum', S('cingulum'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+    expect(judge('parahippocampal cingulum', S('cingulum'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'parahippocampal cingulum' });
   });
 
   it('forceps major and minor are two edits apart, so each tolerates only one', () => {
@@ -106,6 +106,6 @@ describe('judge: sulci and tracts', () => {
     expect(judge('forceps mnor', S('forceps-minor'), CATALOG).kind).toBe('correct');
     // equally close to both: never credited
     expect(judge('forceps mijor', S('forceps-major'), CATALOG).kind).toBe('wrong');
-    expect(judge('forceps minor', S('forceps-major'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true });
+    expect(judge('forceps minor', S('forceps-major'), CATALOG)).toEqual({ kind: 'wrong', namedOther: true, named: 'forceps minor' });
   });
 });

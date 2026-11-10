@@ -185,6 +185,11 @@ export function recordSession(p: Progress, config: Config, summary: Summary, rec
     }
   }
   const score = bestScore(config, summary);
+  // A review asks only the regions just missed: its stats count, its score is no best.
+  if (config.review) {
+    const best: Best = { value: score.value, label: score.label, at: now };
+    return { progress: { ...p, stats }, best, previousBest: null, isNewBest: false, previousComboBest: null, isNewComboBest: false };
+  }
   const key = bestKey(config);
   const previousBest = p.bests[key] ?? null;
   // A session with nothing completed never sets a best.

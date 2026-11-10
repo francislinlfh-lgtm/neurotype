@@ -18,6 +18,8 @@ export interface RegionResult {
   spelling: string[];
   /** Rush: the wrong names given for this structure. */
   guesses: string[];
+  /** Other structures this one was mistaken for (canonical names, most recent first, no repeats). */
+  confused: string[];
 }
 
 export interface PracticeSummary {
@@ -106,6 +108,7 @@ function regions(records: QuestionRecord[]): RegionResult[] {
       charAccuracy: keys ? good / keys : null,
       spelling: rs.flatMap((r) => (r.spelling ? [r.spelling] : [])),
       guesses: rs.flatMap((r) => (r.guess ? [r.guess] : [])),
+      confused: [...new Set(rs.flatMap((r) => r.confused ?? []).reverse())],
     };
   });
 }

@@ -1,5 +1,5 @@
 import type { Dispatch, KeyboardEvent, RefObject } from 'react';
-import { currentStructure, type Action, type State } from '../game/machine';
+import { currentStructure, letterPattern, type Action, type State } from '../game/machine';
 
 interface Props {
   state: State;
@@ -25,6 +25,12 @@ export function TypingLine({ state, dispatch, inputRef, focused, onFocusChange }
   const inactive = state.status === 'paused' || state.status === 'finished';
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    // No answer contains "?", so in Recall it asks for a letter instead of being typed.
+    if (e.key === '?' && state.config.mode === 'recall') {
+      e.preventDefault();
+      if (!e.repeat) dispatch({ type: 'hint', index: state.index, now: performance.now() });
+      return;
+    }
     if (e.key !== 'Enter') return;
     e.preventDefault();
     if (e.repeat || e.nativeEvent.isComposing) return;
@@ -35,6 +41,7 @@ export function TypingLine({ state, dispatch, inputRef, focused, onFocusChange }
   };
 
   const overlay = practice || revealed;
+  const lettered = state.config.mode === 'recall' && !revealed && state.letters > 0;
 
   return (
     <div className="relative mx-auto w-full max-w-[44rem]" onMouseDown={(e) => { if (e.target !== inputRef.current) { e.preventDefault(); inputRef.current?.focus(); } }}>
@@ -57,7 +64,10 @@ export function TypingLine({ state, dispatch, inputRef, focused, onFocusChange }
         onBlur={() => onFocusChange(false)}
         readOnly={inactive}
         aria-label={practice ? `type: ${s.name}` : 'name the highlighted structure'}
-        placeholder={!practice && state.status === 'ready' ? 'name the highlighted structure' : undefined}
+        placeholder={
+          // A letter hint stays visible as the placeholder until the answer is typed over it.
+          lettered ? letterPattern(s.name, state.letters) : !practice && state.status === 'ready' ? 'name the highlighted structure' : undefined
+        }
         autoComplete="off"
         autoCapitalize="none"
         autoCorrect="off"
@@ -66,7 +76,7 @@ export function TypingLine({ state, dispatch, inputRef, focused, onFocusChange }
         className={
           overlay
             ? 'absolute inset-0 h-full w-full cursor-default opacity-0'
-            : `${SIZE} block w-full bg-transparent text-center text-text caret-accent outline-none placeholder:text-[0.62em] placeholder:text-dim ${!focused && !inactive ? 'opacity-40 blur-[3px]' : ''}`
+            : `${SIZE} block w-full bg-transparent text-center text-text caret-accent outline-none placeholder:text-dim ${lettered ? 'placeholder:tracking-[0.08em]' : 'placeholder:text-[0.62em]'} ${!focused && !inactive ? 'opacity-40 blur-[3px]' : ''}`
         }
       />
 

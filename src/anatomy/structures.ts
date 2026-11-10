@@ -205,6 +205,19 @@ export function statKey(s: Structure): string {
   return `${s.name}@${s.view}`;
 }
 
+/** The structure with this name, preferring the one drawn in `view` when it is asked in several. */
+export function structureNamed(name: string, view?: ViewId): Structure | undefined {
+  let any: Structure | undefined;
+  for (const deck of Object.values(DECKS)) {
+    for (const s of deck.structures) {
+      if (s.name !== name) continue;
+      if (s.view === view) return s;
+      any ??= s;
+    }
+  }
+  return any;
+}
+
 export function findStructure(id: string): Structure | undefined {
   for (const deck of Object.values(DECKS)) {
     const s = deck.structures.find((x) => x.id === id);

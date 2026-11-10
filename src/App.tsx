@@ -62,7 +62,7 @@ export function App() {
     (s: State) => {
       const p = progressRef.current;
       const summary = summarize(s.config, s.records, s.endedAt ?? 0, { maxCombo: s.maxCombo });
-      const previous = p.recent.filter((r) => bestKey(r.config) === bestKey(s.config)).map((r) => r.label);
+      const previous = s.config.review ? [] : p.recent.filter((r) => bestKey(r.config) === bestKey(s.config)).map((r) => r.label);
       const at = Date.now();
       const outcome = recordSession(p, s.config, summary, s.records, at);
       let next = outcome.progress;
@@ -92,6 +92,17 @@ export function App() {
       focusInput();
     },
     [restart, focusInput],
+  );
+
+  // Replay just the regions missed in the session on screen. Rush misses are reviewed in Recall,
+  // without a clock; Practice reviews its fumbled terms in Practice. The player's own settings
+  // are untouched, so restart goes back to them.
+  const startReview = useCallback(
+    (from: Config, ids: string[]) => {
+      if (!ids.length) return;
+      doRestart({ mode: from.mode === 'practice' ? 'practice' : 'recall', deck: from.deck, length: 'count10', daily: false, review: ids });
+    },
+    [doRestart],
   );
 
   const changeConfig = useCallback(
@@ -188,10 +199,18 @@ export function App() {
           outcome={finished.outcome}
           previous={finished.previous}
           onRestart={() => doRestart()}
+          onReview={(ids) => startReview(finished.config, ids)}
           daily={finished.day ? dailyInfo(finished.day, finished.config.deck, s, true) : undefined}
         />
       ) : (
-        <Results config={finished.config} summary={s} outcome={finished.outcome} previous={finished.previous} onRestart={() => doRestart()} />
+        <Results
+          config={finished.config}
+          summary={s}
+          outcome={finished.outcome}
+          previous={finished.previous}
+          onRestart={() => doRestart()}
+          onReview={(ids) => startReview(finished.config, ids)}
+        />
       );
   } else if (played) {
     const key = bestKey(state.config);
@@ -203,6 +222,7 @@ export function App() {
         outcome={played.comparison}
         previous={progress.recent.filter((r) => bestKey(r.config) === key && r.at !== played.at).map((r) => r.label)}
         onRestart={() => doRestart()}
+        onReview={(ids) => startReview(state.config, ids)}
         daily={dailyInfo(played.day, played.deck, played.summary, played.complete)}
       />
     );
@@ -232,7 +252,7 @@ export function App() {
 
       <main className="flex flex-1 flex-col items-center justify-center py-8 short:py-2">{body}</main>
 
-      <Footer onSources={openSettings} quiet={quiet} />
+      <Footer onSources={openSettings} quiet={quiet} mode={finished ? finished.config.mode : state.config.mode} />
       <SettingsDialog open={settingsOpen} settings={progress.settings} onChange={changeSettings} onReset={resetProgress} onClose={closeSettings} />
     </div>
   );

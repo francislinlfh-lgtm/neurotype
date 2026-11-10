@@ -17,6 +17,12 @@ const TIMED_ORDER_LENGTH = 240;
  */
 export function deal(config: Config, progress: Pick<Progress, 'stats' | 'settings'>, today: Date = new Date()): { order: string[]; day: string | null } {
   const deck = DECKS[config.deck].structures;
+  if (config.review) {
+    // Each missed structure once, shuffled; misses come back within the session (see requeue).
+    const ids = new Set(config.review);
+    const picked = deck.filter((s) => ids.has(s.id));
+    return { order: buildOrder(picked, {}, picked.length, (Math.random() * 2 ** 32) >>> 0, false), day: null };
+  }
   if (isDaily(config)) {
     const day = dayKey(today);
     return { order: buildOrder(deck, {}, TIMED_ORDER_LENGTH, dailySeed(day, config.deck), false), day };

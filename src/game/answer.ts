@@ -74,7 +74,8 @@ export type Verdict =
   | { kind: 'correct'; spelling: false }
   | { kind: 'correct'; spelling: true; typed: string }
   | { kind: 'related'; hint: string }
-  | { kind: 'wrong'; namedOther: boolean };
+  /** `named`: the canonical name of the other structure the answer names, when there is exactly one. */
+  | { kind: 'wrong'; namedOther: boolean; named?: string };
 
 /**
  * Judge a Recall answer.
@@ -102,10 +103,13 @@ export function judge(input: string, target: Structure, catalog: readonly Struct
   if (related) return { kind: 'related', hint: related.hint };
 
   const others = catalog.filter((s) => s.name !== target.name);
-  if (others.some((s) => acceptedAnswers(s).includes(guess))) return { kind: 'wrong', namedOther: true };
+  const exact = others.find((s) => acceptedAnswers(s).includes(guess));
+  if (exact) return { kind: 'wrong', namedOther: true, named: exact.name };
 
   // A functional name that belongs to some other structure is still a misidentification.
-  if (others.some((s) => s.related?.some((r) => normalize(r.answer) === guess))) return { kind: 'wrong', namedOther: true };
+  // ("broca's area" is listed on two structures, so it names neither in particular.)
+  const owners = others.filter((s) => s.related?.some((r) => normalize(r.answer) === guess));
+  if (owners.length) return { kind: 'wrong', namedOther: true, ...(owners.length === 1 ? { named: owners[0]!.name } : {}) };
 
   // A typo is credited only when it is within tolerance of the target and strictly closer to
   // the target than to anything else the player could have meant.
@@ -117,6 +121,12 @@ export function judge(input: string, target: Structure, catalog: readonly Struct
   }
   // A misspelling of some other structure still names that structure. (Without this, typing
   // misspelt candidates would be a free way to probe for the answer.)
-  const nearOther = others.some((s) => acceptedAnswers(s).some((a) => editDistance(guess, a) <= typoTolerance(a, s.name, catalog)));
-  return { kind: 'wrong', namedOther: nearOther };
+  let nearest: { name: string; d: number } | null = null;
+  for (const s of others) {
+    for (const a of acceptedAnswers(s)) {
+      const d = editDistance(guess, a);
+      if (d <= typoTolerance(a, s.name, catalog) && (nearest === null || d < nearest.d)) nearest = { name: s.name, d };
+    }
+  }
+  return nearest ? { kind: 'wrong', namedOther: true, named: nearest.name } : { kind: 'wrong', namedOther: false };
 }
