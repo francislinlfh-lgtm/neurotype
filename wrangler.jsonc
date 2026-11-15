@@ -1,10 +1,15 @@
-// Cloudflare Workers static assets: serves the Vite build in ./dist, with no Worker script.
-// Deploy with `npm run deploy`. See README → Deploying.
+// Cloudflare Workers: the Vite build in ./dist is served as static assets, and a small Worker
+// (worker/index.ts) answers /api/* only. Every other request goes straight to the assets
+// without running the Worker. Deploy with `npm run deploy`. See README → Deploying and
+// docs/feedback.md.
 {
   "name": "neurotype",
   "compatibility_date": "2026-11-06",
+  "main": "worker/index.ts",
   "assets": {
     "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"],
   },
   // playneurotype.com is the address. www is attached too, and a redirect rule on the zone
   // sends it to the bare domain. The workers.dev address stays up for links shared before.
@@ -13,4 +18,19 @@
     { "pattern": "www.playneurotype.com", "custom_domain": true },
   ],
   "workers_dev": true,
+  // Feedback: an approximate per-IP limit, counted separately in each Cloudflare location
+  // (see docs/feedback.md → Limits). namespace_id is any integer that is unique in this
+  // Cloudflare account; change it if another Worker already uses 1001.
+  "ratelimits": [
+    {
+      "name": "FEEDBACK_RATE_LIMITER",
+      "namespace_id": "1001",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
+  // Not secret. FEEDBACK_ENDPOINT and FEEDBACK_SECRET are secrets: set them with
+  // `npx wrangler@4.158.0 secret put <NAME>`, never here.
+  "vars": {
+    "FEEDBACK_ALLOWED_ORIGINS": "https://playneurotype.com,https://www.playneurotype.com,https://neurotype.francis-lin-lfh.workers.dev",
+  },
 }

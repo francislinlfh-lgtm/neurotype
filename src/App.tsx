@@ -24,6 +24,8 @@ import { Results } from './ui/Results';
 import { RushResults, type DailyInfo } from './ui/rush/RushResults';
 import { SettingsDialog } from './ui/SettingsDialog';
 import { Stage } from './ui/Stage';
+import { feedbackMode, useFeedbackPrompt } from './feedback/useFeedbackPrompt';
+import { FeedbackDialog } from './ui/FeedbackDialog';
 
 interface Finished {
   config: Config;
@@ -51,6 +53,8 @@ export function App() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const feedback = useFeedbackPrompt(finished !== null);
+  const { sessionFinished } = feedback;
 
   const commit = useCallback((p: Progress) => {
     progressRef.current = p;
@@ -72,8 +76,14 @@ export function App() {
       }
       commit(next);
       setFinished({ config: s.config, summary, outcome, previous, day: s.day });
+      // Counted once per finished state; the feedback form may open over these results.
+      sessionFinished(
+        s,
+        s.records.some((r) => r.outcome !== 'unfinished'),
+        feedbackMode(s.config),
+      );
     },
-    [commit],
+    [commit, sessionFinished],
   );
 
   const { state, dispatch, restart, clock } = useGame(config, progress, onFinish);
@@ -123,6 +133,24 @@ export function App() {
     focusInput();
   }, [focusInput]);
 
+  // Feedback can be opened any time: from the footer or settings. A game in progress pauses.
+  const { openManual, close: closeFeedbackDialog } = feedback;
+  const finishedRef = useRef(finished);
+  finishedRef.current = finished;
+  const openFeedback = useCallback(() => {
+    dispatch({ type: 'pause', now: performance.now() });
+    setSettingsOpen(false);
+    openManual(feedbackMode(finishedRef.current?.config ?? stateRef.current.config));
+  }, [dispatch, openManual]);
+
+  const closeFeedback = useCallback(
+    (reason: 'dismissed' | 'done') => {
+      closeFeedbackDialog(reason);
+      if (!finishedRef.current) focusInput();
+    },
+    [closeFeedbackDialog, focusInput],
+  );
+
   const changeSettings = useCallback((s: Settings) => commit({ ...progressRef.current, settings: s }), [commit]);
 
   const resetProgress = useCallback(() => {
@@ -158,9 +186,11 @@ export function App() {
   }, [daily, state.status, doRestart]);
 
   // Global keys: Esc pauses/resumes; any printable key brings focus back to the input.
+  // Never while a dialog is open: typing in the feedback form must stay in the form.
+  const feedbackOpen = feedback.dialog !== null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (settingsOpen || finished) return;
+      if (settingsOpen || finished || feedbackOpen) return;
       if (e.key === 'Escape') {
         if (state.status === 'running') dispatch({ type: 'pause', now: performance.now() });
         else if (state.status === 'paused') {
@@ -180,7 +210,7 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [settingsOpen, finished, state.status, dispatch]);
+  }, [settingsOpen, finished, feedbackOpen, state.status, dispatch]);
 
   // While typing, chrome fades out of the way (hover or focus brings it back); paused shows it.
   const quiet = !finished && state.status === 'running';
@@ -252,8 +282,16 @@ export function App() {
 
       <main className="flex flex-1 flex-col items-center justify-center py-8 short:py-2">{body}</main>
 
-      <Footer onSources={openSettings} quiet={quiet} mode={finished ? finished.config.mode : state.config.mode} />
-      <SettingsDialog open={settingsOpen} settings={progress.settings} onChange={changeSettings} onReset={resetProgress} onClose={closeSettings} />
+      <Footer onSources={openSettings} onFeedback={openFeedback} quiet={quiet} mode={finished ? finished.config.mode : state.config.mode} />
+      <SettingsDialog open={settingsOpen} settings={progress.settings} onChange={changeSettings} onReset={resetProgress} onFeedback={openFeedback} onClose={closeSettings} />
+      <FeedbackDialog
+        open={feedback.dialog !== null}
+        source={feedback.dialog?.source ?? 'manual'}
+        mode={feedback.dialog?.mode ?? 'practice'}
+        sessionNumber={feedback.sessionNumber}
+        onSubmitted={feedback.submitted}
+        onClose={closeFeedback}
+      />
     </div>
   );
 }

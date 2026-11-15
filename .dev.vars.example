@@ -1,0 +1,4 @@
+# Local values for `wrangler dev`. Copy to .dev.vars (gitignored). These point at the local
+# stand-in (node scripts/mock-feedback-backend.mjs), not at Google. See docs/feedback.md.
+FEEDBACK_ENDPOINT=http://127.0.0.1:8788/exec
+FEEDBACK_SECRET=local-dev-secret

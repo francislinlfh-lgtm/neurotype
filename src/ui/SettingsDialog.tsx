@@ -6,10 +6,11 @@ interface Props {
   settings: Settings;
   onChange: (s: Settings) => void;
   onReset: () => void;
+  onFeedback: () => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ open, settings, onChange, onReset, onClose }: Props) {
+export function SettingsDialog({ open, settings, onChange, onReset, onFeedback, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const [confirming, setConfirming] = useState(false);
 
@@ -82,6 +83,12 @@ export function SettingsDialog({ open, settings, onChange, onReset, onClose }: P
             className={`rounded px-3 py-1 text-sm ${confirming ? 'bg-error/15 text-error' : 'bg-bg text-sub hover:text-text'}`}
           >
             {confirming ? 'confirm reset' : 'reset'}
+          </button>
+        </Row>
+
+        <Row title="feedback" body="Tell us what works and what doesn’t. Only a 1–5 rating is required, and nothing that identifies you is stored.">
+          <button type="button" onClick={onFeedback} className="rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
+            send
           </button>
         </Row>
 

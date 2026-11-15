@@ -80,13 +80,14 @@ npm run build      # license notices + type-check + production build into dist/
 ```
 
 `dist/` is a static site with relative asset paths. Upload it to any static host (Netlify,
-Vercel, Cloudflare Pages, GitHub Pages, S3). There is no backend; progress lives in
-`localStorage` under `neurotype:v1`.
+Vercel, Cloudflare Pages, GitHub Pages, S3). Progress lives in `localStorage` under
+`neurotype:v1`. The only server code is the feedback endpoint (see [Feedback](#feedback)); on a
+plain static host the game works and sending feedback shows an error.
 
 ## Deploying
 
 The live site is https://playneurotype.com/, served by Cloudflare Workers static assets
-(`wrangler.jsonc`, no Worker script). `www.playneurotype.com` redirects there (a redirect rule
+(`wrangler.jsonc`), plus a small Worker (`worker/`) that answers `/api/*` only. `www.playneurotype.com` redirects there (a redirect rule
 on the Cloudflare zone, not in this repo), and the original
 https://neurotype.francis-lin-lfh.workers.dev/ still works for links shared before the domain.
 To publish a new version:
@@ -291,7 +292,20 @@ midnight, including in a tab left open.
   daily. Rush is always available.
 
 It's honour-system and local. Clearing site data or resetting progress in settings allows a
-replay. There is no server, so nothing stops that, and the shared text is self-reported.
+replay. No server is involved, so nothing stops that, and the shared text is self-reported.
+
+## Feedback
+
+A **feedback** link in the footer, and a row in settings, open a short form: a 1–5 rating
+(required), why you play, what to improve, and an optional note of up to 1,000 characters.
+After the third completed session the form also offers itself once over the results screen,
+never during play. It then stays away for 7 days after being dismissed, or 60 days after
+feedback is sent.
+
+Each submission goes to `/api/feedback` on the site's own domain. The Worker checks it and
+forwards it, with a shared secret, to a Google Apps Script that appends one row to a Google
+Sheet. No name, email or IP address is stored. Setup, the sheet's columns, the prompting rules
+and the limits of the spam protection are in [docs/feedback.md](docs/feedback.md).
 
 ## Code layout
 
@@ -309,9 +323,15 @@ src/
   input/     TypingLine.tsx — the single input; practice letter rendering
              Keyboard.tsx + keyLayout.ts — the on-screen keyboard and its next-key logic
   storage/   progress.ts — localStorage: stats, personal bests, recent sessions, daily attempts, settings
-  ui/        header, config bar, stage, feedback, results, missed-region cards, settings
+  feedback/  fields.ts (form fields, validation shared with the Worker), prompt.ts (when to ask),
+             submit.ts (sending, retries), useFeedbackPrompt.ts (the React hook)
+  ui/        header, config bar, stage, feedback, results, missed-region cards, settings,
+             FeedbackDialog.tsx (the player feedback form)
   ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults
+worker/      index.ts (routes /api/*), feedback.ts (checks a submission, forwards it to Apps Script)
+apps-script/ Code.gs + appsscript.json — pasted into the sheet's Apps Script (docs/feedback.md)
 scripts/build-atlas.mjs — regenerates the atlas module from a python-ggseg checkout
+scripts/mock-feedback-backend.mjs — local stand-in for the Apps Script, for wrangler dev
 ```
 
 The state machine (`ready → running ⇄ paused → finished`, with `answering`/`revealed` inside

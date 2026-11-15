@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { defineConfig, loadEnv, type HtmlTagDescriptor, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
@@ -64,14 +66,29 @@ function webAnalytics(token: string | undefined): Plugin {
   };
 }
 
+/**
+ * The version sent with feedback: package.json's version plus the short git commit when the
+ * build runs in a checkout ("1.0.0+4ca4d55"), so a report can be tied to the code it came from.
+ */
+function appVersion(): string {
+  const { version } = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')) as { version: string };
+  try {
+    const sha = execSync('git rev-parse --short HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    return /^[0-9a-f]{4,12}$/.test(sha) ? `${version}+${sha}` : version;
+  } catch {
+    return version;
+  }
+}
+
 // Relative base so the static build works from any path (GitHub Pages, Netlify, S3, etc.).
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, '.', 'SITE_');
   return {
     base: './',
+    define: { __APP_VERSION__: JSON.stringify(appVersion()) },
     plugins: [react(), tailwindcss(), linkPreview(env.SITE_URL || undefined), webAnalytics(env.SITE_ANALYTICS_TOKEN || undefined)],
     test: {
-      include: ['src/**/*.test.ts'],
+      include: ['src/**/*.test.ts', 'worker/**/*.test.ts', 'apps-script/**/*.test.ts'],
     },
   };
 });
