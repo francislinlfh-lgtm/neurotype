@@ -34,7 +34,8 @@ function log(code: string): void {
   console.error(`feedback: ${code}`);
 }
 
-function allowedOrigin(request: Request, env: FeedbackEnv): boolean {
+/** The Origin header must be the site itself or one of FEEDBACK_ALLOWED_ORIGINS (also used by /api/event). */
+export function allowedOrigin(request: Request, env: Pick<FeedbackEnv, 'FEEDBACK_ALLOWED_ORIGINS'>): boolean {
   const origin = request.headers.get('origin');
   if (!origin) return false;
   const allowed = new Set((env.FEEDBACK_ALLOWED_ORIGINS ?? '').split(',').map((o) => o.trim()).filter(Boolean));
@@ -43,7 +44,7 @@ function allowedOrigin(request: Request, env: FeedbackEnv): boolean {
 }
 
 /** Reads at most `limit` bytes of the body; returns null when it is longer. */
-async function readBody(request: Request, limit: number): Promise<string | null> {
+export async function readBody(request: Request, limit: number): Promise<string | null> {
   const declared = Number(request.headers.get('content-length') ?? '0');
   if (declared > limit) return null;
   if (!request.body) return '';

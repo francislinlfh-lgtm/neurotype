@@ -14,5 +14,5 @@
     "noEmit": true,
     "types": []
   },
-  "include": ["*.ts", "../src/feedback/fields.ts"]
+  "include": ["*.ts", "../src/feedback/fields.ts", "../src/analytics/events.ts"]
 }

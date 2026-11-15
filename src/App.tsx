@@ -26,6 +26,7 @@ import { SettingsDialog } from './ui/SettingsDialog';
 import { Stage } from './ui/Stage';
 import { feedbackMode, useFeedbackPrompt } from './feedback/useFeedbackPrompt';
 import { FeedbackDialog } from './ui/FeedbackDialog';
+import { trackFinish, trackStart } from './analytics/track';
 
 interface Finished {
   config: Config;
@@ -77,11 +78,10 @@ export function App() {
       commit(next);
       setFinished({ config: s.config, summary, outcome, previous, day: s.day });
       // Counted once per finished state; the feedback form may open over these results.
-      sessionFinished(
-        s,
-        s.records.some((r) => r.outcome !== 'unfinished'),
-        feedbackMode(s.config),
-      );
+      const answered = s.records.filter((r) => r.outcome !== 'unfinished').length;
+      sessionFinished(s, answered > 0, feedbackMode(s.config));
+      // After the feedback counter, which tells it how many sessions came before this one.
+      trackFinish(s, s.config, answered);
     },
     [commit, sessionFinished],
   );
@@ -175,6 +175,13 @@ export function App() {
     if (summary.mode !== 'rush') return;
     commit(withDaily(progressRef.current, { day: s.day, deck: s.config.deck, at: Date.now(), complete: false, summary, comparison: null }));
   }, [daily, state.status, state.records, commit]);
+
+  // Anonymous play count: one event when a run starts (its first keystroke). startedAt
+  // identifies the run, so pausing and resuming doesn't count it again.
+  useEffect(() => {
+    const s = stateRef.current;
+    if (state.status === 'running' && state.startedAt !== null) trackStart(state.startedAt, s.config);
+  }, [state.status, state.startedAt]);
 
   // A new daily is dealt at local midnight, even if the page was left open.
   useEffect(() => {

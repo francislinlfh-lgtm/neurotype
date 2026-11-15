@@ -69,7 +69,7 @@ export function SettingsDialog({ open, settings, onChange, onReset, onFeedback, 
 
         <Row
           title="local progress"
-          body="Per-region stats and personal bests live only in this browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no cookies."
+          body="Per-region stats and personal bests live only in this browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no cookies. Starting and finishing a game also sends a count with no ID attached: the mode, deck, device type, the site that linked here, roughly how many games this browser has played, and your country as Cloudflare sees it."
         >
           <button
             type="button"

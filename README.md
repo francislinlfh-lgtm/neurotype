@@ -307,6 +307,15 @@ forwards it, with a shared secret, to a Google Apps Script that appends one row 
 Sheet. No name, email or IP address is stored. Setup, the sheet's columns, the prompting rules
 and the limits of the spam protection are in [docs/feedback.md](docs/feedback.md).
 
+## Play counts
+
+Starting a run and finishing one (with at least one answer) each send an anonymous event to
+`/api/event`. The Worker checks it, adds the country, and writes it to a Workers Analytics
+Engine dataset. An event carries the mode, deck, length, device type, the site that linked to
+the visit, a bucket of how many sessions the browser had finished before, and the app version.
+It has no ID of any kind and no IP address. Production builds only. The fields, example queries
+and limits are in [docs/analytics.md](docs/analytics.md).
+
 ## Code layout
 
 ```
@@ -325,10 +334,13 @@ src/
   storage/   progress.ts — localStorage: stats, personal bests, recent sessions, daily attempts, settings
   feedback/  fields.ts (form fields, validation shared with the Worker), prompt.ts (when to ask),
              submit.ts (sending, retries), useFeedbackPrompt.ts (the React hook)
+  analytics/ events.ts (play-count fields, validation shared with the Worker),
+             track.ts (when to send, traffic source)
   ui/        header, config bar, stage, feedback, results, missed-region cards, settings,
              FeedbackDialog.tsx (the player feedback form)
   ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults
-worker/      index.ts (routes /api/*), feedback.ts (checks a submission, forwards it to Apps Script)
+worker/      index.ts (routes /api/*), feedback.ts (checks a submission, forwards it to Apps Script),
+             events.ts (checks a play count, writes it to Analytics Engine)
 apps-script/ Code.gs + appsscript.json — pasted into the sheet's Apps Script (docs/feedback.md)
 scripts/build-atlas.mjs — regenerates the atlas module from a python-ggseg checkout
 scripts/mock-feedback-backend.mjs — local stand-in for the Apps Script, for wrangler dev
