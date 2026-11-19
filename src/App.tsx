@@ -19,7 +19,10 @@ import {
   type SessionOutcome,
   type Settings,
 } from './storage/progress';
-import { ConfigBar, Footer, Header } from './ui/Chrome';
+import { ConfigBar, Footer, Header, LearnBar } from './ui/Chrome';
+import { Learn } from './ui/Learn';
+import type { LearnDeck } from './game/learn';
+import { applyTheme } from './ui/theme';
 import { Results } from './ui/Results';
 import { RushResults, type DailyInfo } from './ui/rush/RushResults';
 import { SettingsDialog } from './ui/SettingsDialog';
@@ -53,6 +56,9 @@ export function App() {
   const [finished, setFinished] = useState<Finished | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [focused, setFocused] = useState(false);
+  // The learn tab: browse a deck's regions with no clock. The game underneath is paused.
+  const [learning, setLearning] = useState(false);
+  const [learnDeck, setLearnDeck] = useState<LearnDeck>(config.deck);
   const inputRef = useRef<HTMLInputElement>(null);
   const feedback = useFeedbackPrompt(finished !== null);
   const { sessionFinished } = feedback;
@@ -117,10 +123,26 @@ export function App() {
 
   const changeConfig = useCallback(
     (next: Config) => {
+      setLearning(false);
       commit({ ...progressRef.current, config: next });
       doRestart(next);
     },
     [commit, doRestart],
+  );
+
+  const openLearn = useCallback(() => {
+    dispatch({ type: 'pause', now: performance.now() });
+    if (!learning) setLearnDeck(progressRef.current.config.deck);
+    setLearning(true);
+  }, [dispatch, learning]);
+
+  // "ready?" on the learn tab: play the deck just studied.
+  const quizFromLearn = useCallback(
+    (mode: 'practice' | 'recall') => {
+      if (learnDeck === 'all') return;
+      changeConfig({ ...progressRef.current.config, mode, deck: learnDeck, daily: false });
+    },
+    [learnDeck, changeConfig],
   );
 
   const openSettings = useCallback(() => {
@@ -152,6 +174,9 @@ export function App() {
   );
 
   const changeSettings = useCallback((s: Settings) => commit({ ...progressRef.current, settings: s }), [commit]);
+
+  const { theme, customBase, customAccent } = progress.settings;
+  useEffect(() => applyTheme({ theme, customBase, customAccent }), [theme, customBase, customAccent]);
 
   const resetProgress = useCallback(() => {
     clearProgress();
@@ -197,7 +222,7 @@ export function App() {
   const feedbackOpen = feedback.dialog !== null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (settingsOpen || finished || feedbackOpen) return;
+      if (settingsOpen || finished || feedbackOpen || learning) return;
       if (e.key === 'Escape') {
         if (state.status === 'running') dispatch({ type: 'pause', now: performance.now() });
         else if (state.status === 'paused') {
@@ -217,16 +242,18 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [settingsOpen, finished, feedbackOpen, state.status, dispatch]);
+  }, [settingsOpen, finished, feedbackOpen, learning, state.status, dispatch]);
 
   // While typing, chrome fades out of the way (hover or focus brings it back); paused shows it.
-  const quiet = !finished && state.status === 'running';
+  const quiet = !finished && !learning && state.status === 'running';
 
   // Today's daily on this deck was already played (or started) here: show that run, not a new one.
   const played: DailyEntry | null = !finished && daily && state.status === 'ready' ? (progress.daily[dailyKey(state.day!, state.config.deck)] ?? null) : null;
 
   let body;
-  if (finished) {
+  if (learning) {
+    body = <Learn deck={learnDeck} stats={progress.stats} active={!settingsOpen && !feedbackOpen} onQuiz={quizFromLearn} />;
+  } else if (finished) {
     const s = finished.summary;
     body =
       s.mode === 'rush' ? (
@@ -282,14 +309,14 @@ export function App() {
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[72rem] flex-col px-4 py-5 sm:px-8 sm:py-7 short:py-3">
-      <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} />
+      <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} learning={learning} onLearn={openLearn} />
       <div className="mt-6 short:mt-2">
-        <ConfigBar config={config} onConfig={changeConfig} quiet={quiet} />
+        {learning ? <LearnBar deck={learnDeck} onDeck={setLearnDeck} /> : <ConfigBar config={config} onConfig={changeConfig} quiet={quiet} />}
       </div>
 
       <main className="flex flex-1 flex-col items-center justify-center py-8 short:py-2">{body}</main>
 
-      <Footer onSources={openSettings} onFeedback={openFeedback} quiet={quiet} mode={finished ? finished.config.mode : state.config.mode} />
+      <Footer onSources={openSettings} onFeedback={openFeedback} quiet={quiet} mode={finished ? finished.config.mode : state.config.mode} learning={learning} />
       <SettingsDialog open={settingsOpen} settings={progress.settings} onChange={changeSettings} onReset={resetProgress} onFeedback={openFeedback} onClose={closeSettings} />
       <FeedbackDialog
         open={feedback.dialog !== null}

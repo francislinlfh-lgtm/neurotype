@@ -45,6 +45,9 @@ const WHERE: Readonly<Record<string, string>> = {
   'pericalcarine-cortex': 'the strip lining the calcarine sulcus, under the cuneus',
   'lingual-gyrus': 'below the calcarine sulcus, along the lower back edge',
   'parahippocampal-gyrus': 'the lower inner edge of the temporal lobe, under the back of the cingulate',
+  'entorhinal-cortex': 'the front end of the parahippocampal gyrus, at the tip of the inner temporal lobe',
+  'fusiform-gyrus': 'the thin sliver on the bottom edge, below the parahippocampal gyrus',
+  'anterior-cingulate-cortex': 'the front of the cingulate gyrus, curving around the front of the corpus callosum',
   'medial-orbitofrontal-cortex': 'the front lower corner of the medial surface, under the superior frontal',
   // gyri · inflated surfaces
   'angular-gyrus': 'curls around the end of the superior temporal sulcus, behind the supramarginal',

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { DECK_ORDER, DECKS, type DeckId } from '../anatomy/structures';
 import { isDaily } from '../game/daily';
+import type { LearnDeck } from '../game/learn';
 import { LENGTHS, type Config, type LengthId, type Mode } from '../game/types';
 
 /** The header tabs. Daily isn't a mode of its own: it is a rush run dealt from today's seed. */
@@ -40,16 +41,29 @@ function Opt({ active, onClick, children, title }: { active: boolean; onClick: (
   );
 }
 
-export function Header({ config, onConfig, onSettings, quiet }: { config: Config; onConfig: (c: Config) => void; onSettings: () => void; quiet: boolean }) {
+interface HeaderProps {
+  config: Config;
+  onConfig: (c: Config) => void;
+  onSettings: () => void;
+  quiet: boolean;
+  /** The learn tab is open: it is the active tab, and choosing a mode leaves it. */
+  learning: boolean;
+  onLearn: () => void;
+}
+
+export function Header({ config, onConfig, onSettings, quiet, learning, onLearn }: HeaderProps) {
   return (
     <header className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 transition-opacity duration-300 ${quiet ? 'opacity-25 hover:opacity-100 focus-within:opacity-100' : ''}`}>
       <div className="flex items-center gap-2.5 select-none" aria-label="neurotype">
         <span className="mt-1 inline-block h-[5px] w-4 rounded-full bg-accent max-[359px]:hidden" aria-hidden />
         <span className="text-[1.3rem] leading-none tracking-tight text-text sm:text-[1.55rem]">neurotype</span>
       </div>
-      <nav className="flex items-center gap-0.5 text-[0.9rem] sm:gap-3 sm:text-[0.95rem]" aria-label="mode">
+      <nav className="flex flex-wrap items-center gap-0 text-[0.84rem] min-[400px]:gap-0.5 min-[400px]:text-[0.9rem] sm:gap-3 sm:text-[0.95rem]" aria-label="mode">
+        <Opt active={learning} title="study each region: name, where it is and what it does, with no clock" onClick={onLearn}>
+          learn
+        </Opt>
         {TABS.map((t) => (
-          <Opt key={t.id} active={tabOf(config) === t.id} title={t.title} onClick={() => onConfig(withTab(config, t.id))}>
+          <Opt key={t.id} active={!learning && tabOf(config) === t.id} title={t.title} onClick={() => onConfig(withTab(config, t.id))}>
             {t.label}
           </Opt>
         ))}
@@ -88,20 +102,44 @@ export function ConfigBar({ config, onConfig, quiet }: { config: Config; onConfi
   );
 }
 
+/** The learn tab's deck choice: the five decks, or all of them in one list. */
+export function LearnBar({ deck, onDeck }: { deck: LearnDeck; onDeck: (d: LearnDeck) => void }) {
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-sm" aria-label="deck to study">
+      {DECK_ORDER.map((d) => (
+        <Opt key={d} active={deck === d} title={DECK_TITLES[d]} onClick={() => onDeck(d)}>
+          {DECKS[d].label}
+        </Opt>
+      ))}
+      <span className="mx-3 h-4 w-px bg-line" aria-hidden />
+      <Opt active={deck === 'all'} title="every region from every deck, in one list" onClick={() => onDeck('all')}>
+        all
+      </Opt>
+    </div>
+  );
+}
+
 function Key({ children }: { children: ReactNode }) {
   return <kbd className="rounded bg-raised px-1.5 py-0.5 font-mono text-[0.7rem] text-sub">{children}</kbd>;
 }
 
-export function Footer({ onSources, onFeedback, quiet, mode }: { onSources: () => void; onFeedback: () => void; quiet: boolean; mode: Mode }) {
+export function Footer({ onSources, onFeedback, quiet, mode, learning }: { onSources: () => void; onFeedback: () => void; quiet: boolean; mode: Mode; learning: boolean }) {
   return (
     <footer className={`flex flex-col items-center gap-3 text-xs text-dim transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`}>
-      <div className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:[@media(pointer:fine)]:flex">
-        <span><Key>enter</Key> submit</span>
-        <span><Key>shift</Key> + <Key>enter</Key> skip</span>
-        {mode === 'recall' && <span><Key>?</Key> hint</span>}
-        <span><Key>esc</Key> pause</span>
-        <span><Key>tab</Key> + <Key>enter</Key> restart</span>
-      </div>
+      {learning ? (
+        <div className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:[@media(pointer:fine)]:flex">
+          <span><Key>←</Key> <Key>→</Key> browse</span>
+          <span><Key>space</Key> reveal / next</span>
+        </div>
+      ) : (
+        <div className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:[@media(pointer:fine)]:flex">
+          <span><Key>enter</Key> submit</span>
+          <span><Key>shift</Key> + <Key>enter</Key> skip</span>
+          {mode === 'recall' && <span><Key>?</Key> hint</span>}
+          <span><Key>esc</Key> pause</span>
+          <span><Key>tab</Key> + <Key>enter</Key> restart</span>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
         <button type="button" onClick={onSources} className="text-dim transition-colors hover:text-sub">
           atlas: ggseg · desikan-killiany · destrieux · aseg · tracula

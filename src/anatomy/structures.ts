@@ -87,7 +87,23 @@ const GYRI: Structure[] = [
   // medial surface, right hemisphere
   { id: 'superior-frontal-gyrus', name: 'superior frontal gyrus', aliases: ['superior frontal'], view: 'medial', parcels: ['superiorfrontal'] },
   { id: 'paracentral-lobule', name: 'paracentral lobule', aliases: ['paracentral'], view: 'medial', parcels: ['paracentral'] },
-  { id: 'cingulate-gyrus', name: 'cingulate gyrus', aliases: ['cingulate', 'cingulate cortex'], view: 'medial', parcels: ['rostralanteriorcingulate', 'caudalanteriorcingulate', 'posteriorcingulate', 'isthmuscingulate'] },
+  {
+    id: 'cingulate-gyrus', name: 'cingulate gyrus', aliases: ['cingulate', 'cingulate cortex'], view: 'medial', parcels: ['rostralanteriorcingulate', 'caudalanteriorcingulate', 'posteriorcingulate', 'isthmuscingulate'],
+    related: [
+      { answer: 'anterior cingulate cortex', hint: 'that’s only the front part; name the whole gyrus' },
+      { answer: 'anterior cingulate', hint: 'that’s only the front part; name the whole gyrus' },
+      { answer: 'acc', hint: 'that’s only the front part; name the whole gyrus' },
+    ],
+  },
+  // The front of the cingulate gyrus: DK's rostral and caudal anterior cingulate.
+  {
+    id: 'anterior-cingulate-cortex', name: 'anterior cingulate cortex', aliases: ['anterior cingulate', 'anterior cingulate gyrus', 'acc'], view: 'medial', parcels: ['rostralanteriorcingulate', 'caudalanteriorcingulate'],
+    related: [
+      { answer: 'cingulate gyrus', hint: 'right gyrus; which part of it?' },
+      { answer: 'cingulate', hint: 'right gyrus; which part of it?' },
+      { answer: 'cingulate cortex', hint: 'right gyrus; which part of it?' },
+    ],
+  },
   { id: 'precuneus', name: 'precuneus', aliases: [], view: 'medial', parcels: ['precuneus'] },
   { id: 'cuneus', name: 'cuneus', aliases: [], view: 'medial', parcels: ['cuneus'] },
   {
@@ -101,6 +117,17 @@ const GYRI: Structure[] = [
   },
   { id: 'lingual-gyrus', name: 'lingual gyrus', aliases: ['lingual'], view: 'medial', parcels: ['lingual'] },
   { id: 'parahippocampal-gyrus', name: 'parahippocampal gyrus', aliases: ['parahippocampal'], view: 'medial', parcels: ['parahippocampal'] },
+  {
+    id: 'entorhinal-cortex', name: 'entorhinal cortex', aliases: ['entorhinal', 'entorhinal area'], view: 'medial', parcels: ['entorhinal'],
+    related: [{ answer: 'parahippocampal gyrus', hint: 'right gyrus; which part of it?' }],
+  },
+  {
+    id: 'fusiform-gyrus', name: 'fusiform gyrus', aliases: ['fusiform', 'lateral occipitotemporal gyrus'], view: 'medial', parcels: ['fusiform'],
+    related: [
+      { answer: 'fusiform face area', hint: 'that’s an area inside it; name the gyrus' },
+      { answer: 'ffa', hint: 'that’s an area inside it; name the gyrus' },
+    ],
+  },
   { id: 'medial-orbitofrontal-cortex', name: 'medial orbitofrontal cortex', aliases: ['medial orbitofrontal'], view: 'medial', parcels: ['medialorbitofrontal'] },
   // Destrieux (inflated surface): regions the Desikan-Killiany atlas does not delineate.
   { id: 'angular-gyrus', name: 'angular gyrus', aliases: ['angular'], view: 'inflatedLateral', parcels: ['G_pariet_inf-Angular'] },

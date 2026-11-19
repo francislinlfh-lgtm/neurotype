@@ -2,6 +2,10 @@
 
 A keyboard-first neuroanatomy game. One brain structure is highlighted; type its name.
 
+- **learn**: no clock and no typing. Browse a deck (or every deck at once) region by region:
+  its name, where to find it and what it does, plus your own recall record for it. Turn on
+  *cover names* to use the deck as flashcards (space reveals the name). The "ready?" buttons
+  start practice or recall on the deck you just studied.
 - **practice**: the name is shown in faint text and you type over it, with per-letter feedback.
   Measures typing speed (wpm), character accuracy and completed terms.
 - **recall**: no name is shown. Identify the structure from memory. Measures identification
@@ -13,18 +17,23 @@ A keyboard-first neuroanatomy game. One brain structure is highlighted; type its
   you can share. See [Daily challenge](#daily-challenge).
 
 Practice and Recall run as a 60-second session or a 10-question session. Rush is always 60
-seconds, and so is the daily. Every mode uses one of five decks (74 questions in all):
+seconds, and so is the daily. Every mode uses one of five decks (77 questions in all):
 
 | deck  | structures | views |
 | ----- | ---------- | ----- |
 | lobes | frontal, parietal, temporal and occipital lobes (lateral); frontal, parietal and occipital lobes (medial); cerebellum; brainstem; corpus callosum | lateral and medial surfaces, midsagittal section |
-| gyri  | precentral, postcentral, middle frontal, superior frontal, supramarginal, angular, superior/middle/inferior temporal, transverse temporal (Heschl's), lingual, parahippocampal gyri and gyrus rectus; pars opercularis, triangularis and orbitalis; superior parietal and paracentral lobules; cingulate gyrus; precuneus; cuneus; insula; planum temporale; temporal pole; pericalcarine, lateral occipital, and lateral and medial orbitofrontal cortex | lateral and medial surfaces; inflated lateral and medial surfaces |
+| gyri  | precentral, postcentral, middle frontal, superior frontal, supramarginal, angular, superior/middle/inferior temporal, transverse temporal (Heschl's), lingual, parahippocampal gyri and gyrus rectus; pars opercularis, triangularis and orbitalis; superior parietal and paracentral lobules; cingulate gyrus and anterior cingulate cortex; fusiform gyrus; entorhinal cortex; precuneus; cuneus; insula; planum temporale; temporal pole; pericalcarine, lateral occipital, and lateral and medial orbitofrontal cortex | lateral and medial surfaces; inflated lateral and medial surfaces |
 | sulci | central, lateral (Sylvian), precentral, postcentral, superior and inferior frontal, superior and inferior temporal, intraparietal, calcarine, parieto-occipital, callosal, marginal and subparietal sulci; circular sulcus of the insula | inflated lateral and medial surfaces |
 | deep  | thalamus, caudate nucleus, putamen, globus pallidus, hippocampus, amygdala, lateral, third and fourth ventricles; brainstem; cerebellum; corpus callosum | coronal and midsagittal sections |
 | tracts | forceps major and minor, anterior thalamic radiation, corticospinal tract, cingulum, parahippocampal cingulum, superior and inferior longitudinal fasciculi, uncinate fasciculus | axial and coronal sections |
 
 Anterior faces left on every lateral, medial and sagittal figure, and up on axial sections.
 Lateral figures show the left hemisphere; medial figures the right.
+
+Settings has five color themes: dark (the default), paper (light), ocean, high contrast, and
+custom, which starts from one of the others and uses a highlight color you pick. Every preset
+keeps text at WCAG AA contrast (`src/ui/theme.test.ts`); a custom highlight that is hard to read
+gets a warning. The theme is saved in the browser and painted before the app loads.
 
 ## Keys
 
@@ -328,6 +337,7 @@ src/
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
              scoring.ts (summaries), daily.ts (daily seed, numbering, share text),
              facts.ts (the notes under the answer, without spoilers; where a wrong name points),
+             learn.ts (the learn tab's lists and cards),
              useGame.ts (dealing, clocks, reveal timer, auto-pause)
   input/     TypingLine.tsx — the single input; practice letter rendering
              Keyboard.tsx + keyLayout.ts — the on-screen keyboard and its next-key logic
@@ -337,6 +347,7 @@ src/
   analytics/ events.ts (play-count fields, validation shared with the Worker),
              track.ts (when to send, traffic source)
   ui/        header, config bar, stage, feedback, results, missed-region cards, settings,
+             Learn.tsx (the learn tab), theme.ts (color themes, contrast checks),
              FeedbackDialog.tsx (the player feedback form)
   ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults
 worker/      index.ts (routes /api/*), feedback.ts (checks a submission, forwards it to Apps Script),

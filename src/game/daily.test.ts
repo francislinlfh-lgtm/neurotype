@@ -64,8 +64,8 @@ describe('daily deal', () => {
 
   it('is the same for every player, whatever their history or settings', () => {
     const a = deal(daily, emptyProgress(), NOV6);
-    const b = deal(daily, { stats: struggling, settings: { adaptive: true, keyboard: true, regionFunctions: true } }, NOV6);
-    const c = deal(daily, { stats: struggling, settings: { adaptive: false, keyboard: true, regionFunctions: true } }, new Date(2026, 10, 6, 23, 59));
+    const b = deal(daily, { stats: struggling, settings: { ...emptyProgress().settings, adaptive: true } }, NOV6);
+    const c = deal(daily, { stats: struggling, settings: { ...emptyProgress().settings, adaptive: false } }, new Date(2026, 10, 6, 23, 59));
     expect(a.day).toBe('2026-11-06');
     expect(b.order).toEqual(a.order);
     expect(c.order).toEqual(a.order);

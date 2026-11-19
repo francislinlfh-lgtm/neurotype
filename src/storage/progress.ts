@@ -2,6 +2,7 @@ import { DECKS, findStructure, statKey, type DeckId } from '../anatomy/structure
 import type { StatsMap, StructureStats } from '../game/order';
 import { bestScore, type RushSummary, type Summary } from '../game/scoring';
 import type { Config, QuestionRecord } from '../game/types';
+import { DEFAULT_THEME, isHex, isThemeBase, isThemeId, type ThemeSettings } from '../ui/theme';
 
 const KEY = 'neurotype:v1';
 const RECENT_LIMIT = 30;
@@ -20,7 +21,7 @@ export interface RecentSession {
   label: string;
 }
 
-export interface Settings {
+export interface Settings extends ThemeSettings {
   /** Weight question order toward structures missed in Recall. */
   adaptive: boolean;
   /** Show the on-screen keyboard under the game. */
@@ -61,7 +62,7 @@ export interface DailyEntry {
 export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'time60' };
 
 export function emptyProgress(): Progress {
-  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true }, stats: {}, bests: {}, combos: {}, recent: [], daily: {} };
+  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true, ...DEFAULT_THEME }, stats: {}, bests: {}, combos: {}, recent: [], daily: {} };
 }
 
 function isConfig(c: unknown): c is Config {
@@ -108,6 +109,9 @@ export function loadProgress(): Progress {
         adaptive: typeof p.settings?.adaptive === 'boolean' ? p.settings.adaptive : true,
         keyboard: typeof p.settings?.keyboard === 'boolean' ? p.settings.keyboard : true,
         regionFunctions: typeof p.settings?.regionFunctions === 'boolean' ? p.settings.regionFunctions : true,
+        theme: isThemeId(p.settings?.theme) ? p.settings.theme : DEFAULT_THEME.theme,
+        customBase: isThemeBase(p.settings?.customBase) ? p.settings.customBase : DEFAULT_THEME.customBase,
+        customAccent: isHex(p.settings?.customAccent) ? p.settings.customAccent : DEFAULT_THEME.customAccent,
       },
       stats: p.stats && typeof p.stats === 'object' ? p.stats : {},
       bests: p.bests && typeof p.bests === 'object' ? p.bests : {},

@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest';
+import { DECK_ORDER, DECKS, statKey } from '../anatomy/structures';
+import { learnCard, learnList, step } from './learn';
+
+describe('learn tab', () => {
+  it('a deck lists its structures in order', () => {
+    expect(learnList('gyri').map((s) => s.id)).toEqual(DECKS.gyri.structures.map((s) => s.id));
+  });
+
+  it('"all" covers every deck once, without repeating a structure asked in two decks', () => {
+    const all = learnList('all');
+    const keys = all.map(statKey);
+    expect(new Set(keys).size).toBe(keys.length);
+    const every = new Set(DECK_ORDER.flatMap((d) => DECKS[d].structures.map(statKey)));
+    expect(new Set(keys)).toEqual(every);
+    // The cerebellum is asked in lobes and deep on the same figure: it appears once, from lobes.
+    expect(all.filter((s) => s.name === 'cerebellum').map((s) => s.id)).toEqual(['cerebellum']);
+  });
+
+  it('every card has a location and a function line', () => {
+    for (const s of learnList('all')) {
+      const c = learnCard(s, {});
+      expect(c.where, s.id).toBeTruthy();
+      expect(c.does, s.id).toBeTruthy();
+      expect(c.record).toBeNull();
+    }
+  });
+
+  it('shows the player’s own record once they have one', () => {
+    const s = DECKS.lobes.structures[0]!;
+    const c = learnCard(s, { [statKey(s)]: { seen: 4, firstTry: 2, correct: 3, skipped: 1, wrong: 2, correctMs: 0, lastSeen: 0 } });
+    expect(c.record).toEqual({ seen: 4, correct: 3 });
+  });
+
+  it('browsing wraps at both ends', () => {
+    expect(step(0, -1, 5)).toBe(4);
+    expect(step(4, 1, 5)).toBe(0);
+    expect(step(2, 1, 5)).toBe(3);
+  });
+});

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Settings } from '../storage/progress';
+import { contrast, PRESETS, resolveTheme, THEME_ORDER, type ThemeBase } from './theme';
 
 interface Props {
   open: boolean;
@@ -45,6 +46,8 @@ export function SettingsDialog({ open, settings, onChange, onReset, onFeedback, 
             esc
           </button>
         </div>
+
+        <ThemePicker settings={settings} onChange={onChange} />
 
         <Row
           title="adaptive order"
@@ -157,6 +160,70 @@ function License({ href, children = 'license' }: { href: string; children?: Reac
     <a className="text-text underline decoration-line underline-offset-2 hover:decoration-text" href={href} target="_blank" rel="noreferrer">
       {children}
     </a>
+  );
+}
+
+/** Preset themes as swatches, plus a custom one: a preset's greys with the player's own highlight color. */
+function ThemePicker({ settings, onChange }: { settings: Settings; onChange: (s: Settings) => void }) {
+  const custom = settings.theme === 'custom';
+  const resolved = resolveTheme(settings).palette;
+  // The highlight is also used for text, so warn when it is hard to read on the background.
+  const lowContrast = custom && contrast(resolved.accent, resolved.bg) < 3;
+  return (
+    <div className="mt-6">
+      <div className="text-sm">theme</div>
+      <p className="m-0 mt-1 text-xs leading-relaxed text-sub">Colors for the whole game, saved in this browser. Custom starts from a preset and lets you pick the highlight color.</p>
+      <div className="mt-3 grid grid-cols-5 gap-2" role="radiogroup" aria-label="theme">
+        {THEME_ORDER.map((id) => {
+          const p = resolveTheme({ ...settings, theme: id }).palette;
+          const active = settings.theme === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="radio"
+              aria-checked={active}
+              onClick={() => onChange({ ...settings, theme: id })}
+              className={`flex flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[0.7rem] transition-colors ${active ? 'border-accent text-accent' : 'border-line/60 text-sub hover:text-text'}`}
+            >
+              <span className="flex h-7 w-full max-w-12 items-center justify-center rounded" style={{ background: p.bg, boxShadow: `inset 0 0 0 1px ${p.line}` }} aria-hidden>
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.accent }} />
+                <span className="ml-1 h-1 w-3 rounded-full" style={{ background: p.text, opacity: 0.8 }} />
+              </span>
+              {id === 'custom' ? 'custom' : PRESETS[id].label}
+            </button>
+          );
+        })}
+      </div>
+      {custom && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-sub">
+          <label className="flex items-center gap-2">
+            highlight
+            <input
+              type="color"
+              value={settings.customAccent}
+              onChange={(e) => onChange({ ...settings, customAccent: e.target.value })}
+              className="h-7 w-10 cursor-pointer rounded border border-line bg-bg p-0.5"
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            based on
+            <select
+              value={settings.customBase}
+              onChange={(e) => onChange({ ...settings, customBase: e.target.value as ThemeBase })}
+              className="rounded border border-line bg-bg px-1.5 py-1 text-xs text-text"
+            >
+              {(Object.keys(PRESETS) as ThemeBase[]).map((b) => (
+                <option key={b} value={b}>
+                  {PRESETS[b].label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {lowContrast && <span className="text-error">hard to read on this background: try a {PRESETS[settings.customBase].scheme === 'dark' ? 'lighter' : 'darker'} color</span>}
+        </div>
+      )}
+    </div>
   );
 }
 
