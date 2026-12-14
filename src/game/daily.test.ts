@@ -26,10 +26,11 @@ function play(pattern: string, today = NOV6): State {
     const other = DECKS.lobes.structures.find((s) => s.id !== target.id)!;
     if (p === 's') st = run(st, { type: 'skip', index: st.index, now: t });
     else st = answer(st, p === 'c' ? target.name : other.name, t);
-    t += 1_000; // longer than the miss lockout
+    t += 2_000; // longer than the miss lockout
     if (st.phase === 'revealed') st = run(st, { type: 'advance', index: st.index, now: t });
   }
-  return run(st, { type: 'tick', now: 60_000 });
+  // Time spent reading corrections is off the clock, so run it well past 60 s of active time.
+  return run(st, { type: 'tick', now: t + 60_000 });
 }
 const summary = (st: State) => summarize(st.config, st.records, st.endedAt ?? activeMs(st, 0), { maxCombo: st.maxCombo }) as RushSummary;
 

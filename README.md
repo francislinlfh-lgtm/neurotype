@@ -229,7 +229,7 @@ comes twice in a row. You can turn this off in settings. The daily challenge nev
 | ----- | ------------ |
 | correct | 100 points × combo multiplier, and the next region appears at once. The answer you typed drifts up and fades as the next one lands. |
 | combo | ×1 for 1–4 in a row, ×2 from the 5th, ×3 from the 10th, ×4 from the 20th. A thin bar under the combo fills toward the next multiplier. Reaching a new multiplier (and every 10 after 20) shows the multiplier large beside the figure, pops the combo, and gets a taller bar in the trail. |
-| wrong structure named | A miss. The combo resets, the answer is shown for 0.9 s (Enter can't skip this), and the region comes back four questions later. The first correct answer for it after that is worth 50 instead of 100. |
+| wrong structure named | A miss. The combo resets, the answer is shown for 1.5 s with the run's clock stopped (Enter can't skip this, and reading the correction costs no run time), and the region comes back four questions later. The first correct answer for it after that is worth 50 instead of 100. |
 | skip (`shift` + `enter`) | Same as a miss: no free skips to protect a combo. |
 | text that names no structure | A typing slip. The text stays so you can fix it, with no penalty and no combo loss. Slips are reported separately in the results. |
 | functional name ("primary motor cortex") | A hint, as in Recall. No penalty. |
@@ -244,6 +244,43 @@ combo, both stored locally) and shows how far off you were. It lists earlier sco
 each missed region as a small figure with what you typed and how to find it. When anything was
 missed, **review mistakes** is focused so Enter starts a review (see below); otherwise it's
 **play again**.
+
+Before a free run on a deck that isn't known yet (less than 80% of it played, or a first-try rate
+under 85% across recall and rush), the line under the input suggests recall first. Timed recall
+has no proven learning benefit; rush is meant as a speed drill once a deck is known. The daily
+never shows this.
+
+## Spaced review
+
+Recall makes names stick; reviews spread over days make them last. Each region has a place on a
+ladder of review gaps: 1, 3, 7, 14, 28 and 56 days (`src/game/schedule.ts`).
+
+- **Learning a region:** it joins the ladder the first time it is named correctly without help
+  (no wrong answer, no letters, no hint) in recall or rush, including a retry a few questions
+  after a miss. It is then due the next day.
+- **On its due day:** a clean recall moves it one rung up; a recall that needed help keeps the
+  rung and repeats the gap; a skip or a wrong structure sends it back to tomorrow (a lapse).
+- **Once a day:** only a region's first attempt of the day moves it, so a second round, a rush
+  run or the daily can't make it look more secure than it is. Practice (copying the name) never
+  counts. Reviewing early never moves a region up, but an early miss still pulls it back.
+- **Stages:** learning (gaps up to 7 days), learned (after three successful relearning days),
+  mastered (after passing the 14- and 28-day gaps).
+- **Due today:** when anything is due, the session bar shows **due today · n**. It starts an
+  untimed recall round of up to 20 due regions across all decks, most overdue (relative to the
+  gap) first; misses come back within the round, as in a review.
+- **Exam date (settings):** no gap is longer than 15% of the days left, so everything comes back
+  before the exam. After the date passes, the ladder is back to normal.
+- **The learn tab** shows each region's stage and when it is next due.
+- **Existing players:** a progress record from before spaced review gets a schedule from its
+  stats: every region already named correctly on the first try is treated as learned on the day
+  it was last seen.
+
+The gaps follow the evidence that spacing matters far more than the exact shape of the schedule
+(Latimier, Peyre & Ramus 2021: spaced over massed retrieval g ≈ 0.74; expanding vs equal gaps
+g ≈ 0.03). Settings can **export** progress (stats, schedule, bests) as a JSON file and **import**
+it on another browser, since everything lives in localStorage.
+
+New players start on untimed 10-question rounds; the 60-second length is still one click away.
 
 ## Review mistakes
 
@@ -336,12 +373,14 @@ src/
              geometry.ts — rough path areas (for the small-highlight ring) and left/right sides
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
              scoring.ts (summaries), daily.ts (daily seed, numbering, share text),
+             schedule.ts (spaced review ladder, due list), readiness.ts (when to suggest recall over rush),
              facts.ts (the notes under the answer, without spoilers; where a wrong name points),
              learn.ts (the learn tab's lists and cards),
              useGame.ts (dealing, clocks, reveal timer, auto-pause)
   input/     TypingLine.tsx — the single input; practice letter rendering
              Keyboard.tsx + keyLayout.ts — the on-screen keyboard and its next-key logic
-  storage/   progress.ts — localStorage: stats, personal bests, recent sessions, daily attempts, settings
+  storage/   progress.ts — localStorage: stats, review schedule, personal bests, recent sessions, daily attempts,
+             settings; parse/export for import and export
   feedback/  fields.ts (form fields, validation shared with the Worker), prompt.ts (when to ask),
              submit.ts (sending, retries), useFeedbackPrompt.ts (the React hook)
   analytics/ events.ts (play-count fields, validation shared with the Worker),

@@ -1,26 +1,56 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import type { Settings } from '../storage/progress';
+import { exportProgress, parseProgress, type Progress, type Settings } from '../storage/progress';
+import { dayKey } from '../game/daily';
 import { contrast, PRESETS, resolveTheme, THEME_ORDER, type ThemeBase } from './theme';
 
 interface Props {
   open: boolean;
   settings: Settings;
+  /** The whole record, for export. */
+  progress: Progress;
   onChange: (s: Settings) => void;
   onReset: () => void;
+  onImport: (p: Progress) => void;
   onFeedback: () => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ open, settings, onChange, onReset, onFeedback, onClose }: Props) {
+export function SettingsDialog({ open, settings, progress, onChange, onReset, onImport, onFeedback, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const [confirming, setConfirming] = useState(false);
+  // An import read from a file, waiting for the player to confirm that it replaces this browser's progress.
+  const [pending, setPending] = useState<Progress | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([exportProgress(progress)], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `neurotype-progress-${dayKey()}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const readFile = async (file: File | undefined) => {
+    setImportError(null);
+    setPending(null);
+    if (!file) return;
+    const p = file.size < 2_000_000 ? parseProgress(await file.text()) : null;
+    if (p) setPending(p);
+    else setImportError('That file isn’t a neurotype progress export.');
+  };
 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) d.showModal();
     if (!open && d.open) d.close();
-    if (!open) setConfirming(false);
+    if (!open) {
+      setConfirming(false);
+      setPending(null);
+      setImportError(null);
+    }
   }, [open]);
 
   return (
@@ -71,23 +101,77 @@ export function SettingsDialog({ open, settings, onChange, onReset, onFeedback, 
         </Row>
 
         <Row
-          title="local progress"
-          body="Per-region stats and personal bests live only in this browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no cookies. Starting and finishing a game also sends a count with no ID attached: the mode, deck, device type, the site that linked here, roughly how many games this browser has played, and your country as Cloudflare sees it."
+          title="exam date"
+          body="Optional. Spaced reviews come back sooner as the date gets close, so every region is fresh on the day: no gap is longer than about a seventh of the days left."
         >
-          <button
-            type="button"
-            onClick={() => {
-              if (confirming) {
-                onReset();
-                setConfirming(false);
-              } else setConfirming(true);
-            }}
-            onBlur={() => setConfirming(false)}
-            className={`rounded px-3 py-1 text-sm ${confirming ? 'bg-error/15 text-error' : 'bg-bg text-sub hover:text-text'}`}
-          >
-            {confirming ? 'confirm reset' : 'reset'}
-          </button>
+          <div className="flex flex-col items-end gap-1.5">
+            <input
+              type="date"
+              value={settings.examDate ?? ''}
+              min={dayKey()}
+              onChange={(e) => onChange({ ...settings, examDate: e.target.value || null })}
+              aria-label="exam date"
+              className="rounded border border-line bg-bg px-2 py-1 text-sm text-text"
+            />
+            {settings.examDate && (
+              <button type="button" onClick={() => onChange({ ...settings, examDate: null })} className="text-xs text-sub hover:text-text">
+                clear
+              </button>
+            )}
+          </div>
         </Row>
+
+        <Row
+          title="local progress"
+          body="Per-region stats, review dates and personal bests live only in this browser. Export saves them as a file you can import on another device or browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no cookies. Starting and finishing a game also sends a count with no ID attached: the mode, deck, device type, the site that linked here, roughly how many games this browser has played, and your country as Cloudflare sees it."
+        >
+          <div className="flex flex-col items-end gap-2">
+            <button type="button" onClick={download} className="min-w-[5.5rem] rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
+              export
+            </button>
+            <button type="button" onClick={() => fileRef.current?.click()} className="min-w-[5.5rem] rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
+              import
+            </button>
+            <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => {
+              void readFile(e.target.files?.[0]);
+              e.target.value = '';
+            }} />
+            <button
+              type="button"
+              onClick={() => {
+                if (confirming) {
+                  onReset();
+                  setConfirming(false);
+                } else setConfirming(true);
+              }}
+              onBlur={() => setConfirming(false)}
+              className={`min-w-[5.5rem] rounded px-3 py-1 text-sm ${confirming ? 'bg-error/15 text-error' : 'bg-bg text-sub hover:text-text'}`}
+            >
+              {confirming ? 'confirm reset' : 'reset'}
+            </button>
+          </div>
+        </Row>
+        {importError && <p className="m-0 mt-2 text-right text-xs text-error">{importError}</p>}
+        {pending && (
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2 text-xs text-sub">
+            <span>
+              Replace this browser’s progress with the file ({Object.keys(pending.stats).length} regions played, {Object.keys(pending.schedule).length} scheduled)?
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                onImport(pending);
+                setPending(null);
+              }}
+              className="rounded bg-error/15 px-3 py-1 text-sm text-error"
+            >
+              replace
+            </button>
+            <button type="button" onClick={() => setPending(null)} className="rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
+              cancel
+            </button>
+          </div>
+        )}
 
         <Row title="feedback" body="Tell us what works and what doesn’t. Only a 1–5 rating is required, and nothing that identifies you is stored.">
           <button type="button" onClick={onFeedback} className="rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">

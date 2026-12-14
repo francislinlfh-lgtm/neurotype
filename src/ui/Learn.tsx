@@ -2,13 +2,15 @@ import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode }
 import { DECKS } from '../anatomy/structures';
 import { VIEWS } from '../anatomy/views';
 import { acceptedAnswers, normalize } from '../game/answer';
-import { learnCard, learnList, step, type LearnDeck } from '../game/learn';
+import { learnCard, learnList, reviewLine, step, type LearnDeck } from '../game/learn';
+import { localDay, type Schedule } from '../game/schedule';
 import type { StatsMap } from '../game/order';
 import { BrainView } from '../viz/BrainView';
 
 interface Props {
   deck: LearnDeck;
   stats: StatsMap;
+  schedule: Schedule;
   /** False while a dialog is open, so arrow keys and space stay with the dialog. */
   active: boolean;
   /** Start a game on this deck once the player feels ready. */
@@ -23,7 +25,7 @@ interface Props {
  * Layout, top to bottom: where you are in the deck (count, a progress strip, a jump list), the
  * figure, the name between the arrows, the notes as a two-column list, then the way into a game.
  */
-export function Learn({ deck, stats, active, onQuiz }: Props) {
+export function Learn({ deck, stats, schedule, active, onQuiz }: Props) {
   const list = useMemo(() => learnList(deck), [deck]);
   // Names asked on two figures (the frontal lobe, laterally and medially) get the view beside them.
   const twice = useMemo(() => {
@@ -37,7 +39,7 @@ export function Learn({ deck, stats, active, onQuiz }: Props) {
   const [shown, setShown] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const i = Math.min(index, list.length - 1);
-  const card = learnCard(list[i]!, stats);
+  const card = learnCard(list[i]!, stats, schedule, localDay(Date.now()));
   const s = card.structure;
   const hidden = cover && !shown;
 
@@ -174,6 +176,9 @@ export function Learn({ deck, stats, active, onQuiz }: Props) {
             {card.record.correct} of {card.record.seen} right in recall and rush
           </Note>
         )}
+        <Note term="review" quiet>
+          {reviewLine(card.review)}
+        </Note>
       </dl>
 
       {deck !== 'all' && (

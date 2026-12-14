@@ -1,4 +1,4 @@
-import { activeMs, type State } from '../../game/machine';
+import { clockMs, type State } from '../../game/machine';
 import { formatScore } from '../../game/scoring';
 import { multiplier, RUSH } from '../../game/types';
 import { pct } from '../format';
@@ -9,7 +9,7 @@ import { pct } from '../format';
  * milestone, a struck-through old combo when it breaks, and a "+points" tick on the score.
  */
 export function RushHud({ state, clock }: { state: State; clock: number }) {
-  const remaining = Math.max(0, Math.ceil((RUSH.durationMs - activeMs(state, clock)) / 1000));
+  const remaining = Math.max(0, Math.ceil((RUSH.durationMs - clockMs(state, clock)) / 1000));
   const resolved = state.records.filter((r) => r.outcome !== 'unfinished');
   const correct = resolved.filter((r) => r.outcome === 'correct').length;
   const mult = multiplier(state.combo);

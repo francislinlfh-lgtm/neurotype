@@ -50,6 +50,8 @@ export interface State {
   revealedAt: number;
   /** Active ms at which the session ended. */
   endedAt: number | null;
+  /** Rush: active ms spent showing answers after misses, which the run's 60-second clock doesn't count. */
+  frozenTotal: number;
   wrong: number;
   hints: number;
   slips: number;
@@ -126,6 +128,7 @@ export function initialState(config: Config, order: string[], day: string | null
     shownAt: 0,
     revealedAt: 0,
     endedAt: null,
+    frozenTotal: 0,
     wrong: 0,
     hints: 0,
     slips: 0,
@@ -174,6 +177,15 @@ export function activeMs(state: State, now: number): number {
   if (state.startedAt === null) return 0;
   const reference = state.pausedAt ?? now;
   return Math.max(0, reference - state.startedAt - state.pausedTotal);
+}
+
+/**
+ * The session clock: active time, minus (in Rush) the time spent reading answers after misses.
+ * Reading a correction should never cost the player run time. Equal to activeMs elsewhere.
+ */
+export function clockMs(state: State, now: number): number {
+  const reading = state.config.mode === 'rush' && state.phase === 'revealed' && state.endedAt === null ? activeMs(state, now) - state.revealedAt : 0;
+  return Math.max(0, activeMs(state, now) - state.frozenTotal - reading);
 }
 
 export function timeLimitMs(state: State): number | null {
@@ -240,7 +252,8 @@ function next(state: State, now: number, rec: QuestionRecord, feedback: Feedback
 }
 
 function finishOnTime(state: State, limitMs: number): State {
-  const end = limitMs;
+  // limitMs is on the session clock; endedAt (like every other time here) is active time.
+  const end = limitMs + state.frozenTotal;
   let records = state.records;
   // A question that was on screen when time ran out is kept only if the player touched it,
   // so its keystrokes still count toward Practice accuracy. It is never an error.
@@ -358,7 +371,7 @@ export function reducer(state: State, action: Action): State {
     case 'tick': {
       if (state.status !== 'running') return state;
       const limit = timeLimitMs(state);
-      if (limit !== null && activeMs(state, action.now) >= limit) return finishOnTime(state, limit);
+      if (limit !== null && clockMs(state, action.now) >= limit) return finishOnTime(state, limit);
       return state;
     }
 
@@ -500,9 +513,12 @@ export function reducer(state: State, action: Action): State {
 
     case 'advance': {
       if (state.status !== 'running' || state.phase !== 'revealed' || action.index !== state.index) return state;
-      // In Rush the answer stays up for the full lockout: a miss always costs time.
+      // In Rush the answer stays up for the full lockout, with the run's clock stopped: a miss
+      // costs the combo and the points, never the time to read the correction.
       if (lockRemaining(state, action.now) > 0) return state;
-      return moveOn(state, action.now, null);
+      // The run's clock was stopped while the answer was up.
+      const frozen = rush ? state.frozenTotal + Math.max(0, activeMs(state, action.now) - state.revealedAt) : state.frozenTotal;
+      return moveOn({ ...state, frozenTotal: frozen }, action.now, null);
     }
   }
 }

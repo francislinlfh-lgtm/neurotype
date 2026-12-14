@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { DeckId } from './anatomy/structures';
 import { dailyTitle, dayKey, isDaily, shareText, shareUrl } from './game/daily';
-import { activeMs, type State } from './game/machine';
+import { clockMs, type State } from './game/machine';
 import { summarize, type RushSummary, type Summary } from './game/scoring';
 import type { Config } from './game/types';
 import { useGame } from './game/useGame';
@@ -23,6 +23,9 @@ import { ConfigBar, Footer, Header, LearnBar } from './ui/Chrome';
 import { Learn } from './ui/Learn';
 import type { LearnDeck } from './game/learn';
 import { applyTheme } from './ui/theme';
+import { dueReviewIds, localDay } from './game/schedule';
+import { rushAdvice } from './game/readiness';
+import { deckOf } from './anatomy/structures';
 import { Results } from './ui/Results';
 import { RushResults, type DailyInfo } from './ui/rush/RushResults';
 import { SettingsDialog } from './ui/SettingsDialog';
@@ -72,7 +75,8 @@ export function App() {
   const onFinish = useCallback(
     (s: State) => {
       const p = progressRef.current;
-      const summary = summarize(s.config, s.records, s.endedAt ?? 0, { maxCombo: s.maxCombo });
+      // Session time on the game clock (Rush doesn't count time spent reading corrections).
+      const summary = summarize(s.config, s.records, clockMs(s, performance.now()), { maxCombo: s.maxCombo });
       const previous = s.config.review ? [] : p.recent.filter((r) => bestKey(r.config) === bestKey(s.config)).map((r) => r.label);
       const at = Date.now();
       const outcome = recordSession(p, s.config, summary, s.records, at);
@@ -120,6 +124,16 @@ export function App() {
     },
     [doRestart],
   );
+
+  // Spaced review: the regions due today across every deck, as one short untimed recall round.
+  const today = localDay(Date.now());
+  const dueIds = useMemo(() => dueReviewIds(progress.schedule, today), [progress.schedule, today]);
+  const startDue = useCallback(() => {
+    if (!dueIds.length) return;
+    const deck = deckOf(dueIds[0]!) ?? progressRef.current.config.deck;
+    setLearning(false);
+    doRestart({ mode: 'recall', deck, length: 'count10', daily: false, review: dueIds, due: true });
+  }, [dueIds, doRestart]);
 
   const changeConfig = useCallback(
     (next: Config) => {
@@ -178,6 +192,16 @@ export function App() {
   const { theme, customBase, customAccent } = progress.settings;
   useEffect(() => applyTheme({ theme, customBase, customAccent }), [theme, customBase, customAccent]);
 
+  // Import replaces this browser's progress with an exported file (already checked by parseProgress).
+  const importProgress = useCallback(
+    (p: Progress) => {
+      commit(p);
+      setFinished(null);
+      restart(p.config);
+    },
+    [commit, restart],
+  );
+
   const resetProgress = useCallback(() => {
     clearProgress();
     const fresh = { ...emptyProgress(), config: progressRef.current.config, settings: progressRef.current.settings };
@@ -196,7 +220,7 @@ export function App() {
   useEffect(() => {
     const s = stateRef.current;
     if (!daily || !s.day || (s.status !== 'running' && s.status !== 'paused')) return;
-    const summary = summarize(s.config, s.records, activeMs(s, performance.now()), { maxCombo: s.maxCombo });
+    const summary = summarize(s.config, s.records, clockMs(s, performance.now()), { maxCombo: s.maxCombo });
     if (summary.mode !== 'rush') return;
     commit(withDaily(progressRef.current, { day: s.day, deck: s.config.deck, at: Date.now(), complete: false, summary, comparison: null }));
   }, [daily, state.status, state.records, commit]);
@@ -252,7 +276,7 @@ export function App() {
 
   let body;
   if (learning) {
-    body = <Learn deck={learnDeck} stats={progress.stats} active={!settingsOpen && !feedbackOpen} onQuiz={quizFromLearn} />;
+    body = <Learn deck={learnDeck} stats={progress.stats} schedule={progress.schedule} active={!settingsOpen && !feedbackOpen} onQuiz={quizFromLearn} />;
   } else if (finished) {
     const s = finished.summary;
     body =
@@ -301,6 +325,7 @@ export function App() {
         onFocusChange={setFocused}
         onRestart={() => doRestart()}
         best={progress.bests[bestKey(config)]?.label ?? null}
+        rushAdvice={config.mode === 'rush' ? rushAdvice(progress.stats, config.deck) : null}
         keyboard={progress.settings.keyboard}
         regionFunctions={progress.settings.regionFunctions}
       />
@@ -311,13 +336,13 @@ export function App() {
     <div className="mx-auto flex min-h-full w-full max-w-[72rem] flex-col px-4 py-5 sm:px-8 sm:py-7 short:py-3">
       <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} learning={learning} onLearn={openLearn} />
       <div className="mt-6 short:mt-2">
-        {learning ? <LearnBar deck={learnDeck} onDeck={setLearnDeck} /> : <ConfigBar config={config} onConfig={changeConfig} quiet={quiet} />}
+        {learning ? <LearnBar deck={learnDeck} onDeck={setLearnDeck} /> : <ConfigBar config={finished?.config.due || state.config.due ? { ...config, due: true } : config} onConfig={changeConfig} quiet={quiet} due={dueIds.length} onDue={startDue} />}
       </div>
 
       <main className="flex flex-1 flex-col items-center justify-center py-8 short:py-2">{body}</main>
 
       <Footer onSources={openSettings} onFeedback={openFeedback} quiet={quiet} mode={finished ? finished.config.mode : state.config.mode} learning={learning} />
-      <SettingsDialog open={settingsOpen} settings={progress.settings} onChange={changeSettings} onReset={resetProgress} onFeedback={openFeedback} onClose={closeSettings} />
+      <SettingsDialog open={settingsOpen} settings={progress.settings} progress={progress} onChange={changeSettings} onReset={resetProgress} onImport={importProgress} onFeedback={openFeedback} onClose={closeSettings} />
       <FeedbackDialog
         open={feedback.dialog !== null}
         source={feedback.dialog?.source ?? 'manual'}

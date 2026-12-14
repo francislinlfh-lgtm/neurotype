@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DECKS, findStructure } from '../anatomy/structures';
 import { emptyProgress, recordSession } from '../storage/progress';
-import { activeMs, currentStructure, initialState, lockRemaining, reducer, REQUEUE_GAP, type Action, type State } from './machine';
+import { activeMs, clockMs, currentStructure, initialState, lockRemaining, reducer, REQUEUE_GAP, type Action, type State } from './machine';
 import { summarize, type RushSummary } from './scoring';
 import { multiplier, RUSH, type Config } from './types';
 
@@ -256,5 +256,29 @@ describe('rush summary and personal bests', () => {
     const o = recordSession(emptyProgress(), st.config, summary(st), st.records, 1);
     expect(o.isNewBest).toBe(false);
     expect(o.progress.bests['rush:lobes']).toBeUndefined();
+  });
+});
+
+describe('reading a correction is off the clock', () => {
+  it('the 60-second clock stops while a miss is shown, and the run ends 60 s of play later', () => {
+    let st = initialState(rushLobes, ORDER);
+    st = answer(st, name(st), 0); // starts the run
+    st = answer(st, otherName(st), 10_000); // a miss at 10 s
+    expect(st.phase).toBe('revealed');
+    expect(clockMs(st, 10_000)).toBe(10_000);
+    expect(clockMs(st, 10_000 + RUSH.missLockMs)).toBe(10_000); // frozen while the answer is up
+    st = run(st, { type: 'advance', index: st.index, now: 10_000 + RUSH.missLockMs });
+    expect(st.phase).toBe('answering');
+    expect(clockMs(st, 20_000 + RUSH.missLockMs)).toBe(20_000);
+    // 60 s of active time is not enough: the run has 1.5 s left.
+    st = run(st, { type: 'tick', now: 60_000 });
+    expect(st.status).toBe('running');
+    st = run(st, { type: 'tick', now: 60_000 + RUSH.missLockMs });
+    expect(st.status).toBe('finished');
+    expect(clockMs(st, 0)).toBe(RUSH.durationMs);
+  });
+
+  it('the answer stays up for at least 1.5 s', () => {
+    expect(RUSH.missLockMs).toBeGreaterThanOrEqual(1_500);
   });
 });

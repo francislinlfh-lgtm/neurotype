@@ -1,6 +1,7 @@
 import { DECKS, findStructure, statKey, type DeckId } from '../anatomy/structures';
 import type { StatsMap, StructureStats } from '../game/order';
 import { bestScore, type RushSummary, type Summary } from '../game/scoring';
+import { dayOfDate, isReviewState, scheduleSession, seedSchedule, type Schedule } from '../game/schedule';
 import type { Config, QuestionRecord } from '../game/types';
 import { DEFAULT_THEME, isHex, isThemeBase, isThemeId, type ThemeSettings } from '../ui/theme';
 
@@ -28,6 +29,8 @@ export interface Settings extends ThemeSettings {
   keyboard: boolean;
   /** Show what each region does while playing. */
   regionFunctions: boolean;
+  /** The player's exam date (YYYY-MM-DD), or null. Review gaps shorten as it gets close. */
+  examDate: string | null;
 }
 
 export interface Progress {
@@ -41,6 +44,8 @@ export interface Progress {
   recent: RecentSession[];
   /** Daily challenge attempts, keyed by `dailyKey(day, deck)`. */
   daily: Record<string, DailyEntry>;
+  /** When each region is next due for review, keyed like stats (see game/schedule.ts). */
+  schedule: Schedule;
 }
 
 /** How a Rush run compared with the player's bests when it finished. */
@@ -59,10 +64,11 @@ export interface DailyEntry {
   comparison: RushComparison | null;
 }
 
-export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'time60' };
+// New players start on untimed 10-question rounds: a clock adds pressure without helping them learn a deck.
+export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'count10' };
 
 export function emptyProgress(): Progress {
-  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true, ...DEFAULT_THEME }, stats: {}, bests: {}, combos: {}, recent: [], daily: {} };
+  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true, examDate: null, ...DEFAULT_THEME }, stats: {}, bests: {}, combos: {}, recent: [], daily: {}, schedule: {} };
 }
 
 function isConfig(c: unknown): c is Config {
@@ -98,10 +104,22 @@ export function withDaily(p: Progress, e: DailyEntry): Progress {
 export function loadProgress(): Progress {
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (!raw) return emptyProgress();
+    return raw ? (parseProgress(raw) ?? emptyProgress()) : emptyProgress();
+  } catch {
+    return emptyProgress();
+  }
+}
+
+/**
+ * Read a stored (or exported) progress record, keeping every field that checks out and
+ * defaulting the rest. Null if it isn't a Neurotype progress record at all.
+ */
+export function parseProgress(raw: string): Progress | null {
+  try {
     const p = JSON.parse(raw) as Partial<Progress>;
-    if (p?.v !== 1) return emptyProgress();
+    if (p?.v !== 1) return null;
     const base = emptyProgress();
+    const stats: StatsMap = p.stats && typeof p.stats === 'object' ? p.stats : {};
     return {
       v: 1,
       config: isConfig(p.config) ? p.config : base.config,
@@ -112,16 +130,24 @@ export function loadProgress(): Progress {
         theme: isThemeId(p.settings?.theme) ? p.settings.theme : DEFAULT_THEME.theme,
         customBase: isThemeBase(p.settings?.customBase) ? p.settings.customBase : DEFAULT_THEME.customBase,
         customAccent: isHex(p.settings?.customAccent) ? p.settings.customAccent : DEFAULT_THEME.customAccent,
+        examDate: dayOfDate(p.settings?.examDate) !== null ? p.settings!.examDate! : null,
       },
-      stats: p.stats && typeof p.stats === 'object' ? p.stats : {},
+      stats,
       bests: p.bests && typeof p.bests === 'object' ? p.bests : {},
       combos: p.combos && typeof p.combos === 'object' ? p.combos : {},
       recent: Array.isArray(p.recent) ? p.recent.slice(0, RECENT_LIMIT) : [],
       daily: p.daily && typeof p.daily === 'object' ? Object.fromEntries(Object.entries(p.daily).filter(([, e]) => isDailyEntry(e))) : {},
+      // Records saved before spaced review existed have no schedule: start one from their stats.
+      schedule: p.schedule && typeof p.schedule === 'object' ? Object.fromEntries(Object.entries(p.schedule).filter(([, e]) => isReviewState(e))) : seedSchedule(stats),
     };
   } catch {
-    return emptyProgress();
+    return null;
   }
+}
+
+/** The progress record as a file's text, for export. */
+export function exportProgress(p: Progress): string {
+  return JSON.stringify({ ...p, exportedAt: new Date().toISOString() }, null, 1);
 }
 
 export function saveProgress(p: Progress): void {
@@ -179,6 +205,7 @@ export interface SessionOutcome {
  */
 export function recordSession(p: Progress, config: Config, summary: Summary, records: QuestionRecord[], now: number): SessionOutcome {
   const stats = { ...p.stats };
+  const schedule = scheduleSession(p.schedule, config.mode, records, now, dayOfDate(p.settings.examDate));
   if (config.mode === 'recall' || config.mode === 'rush') {
     for (const r of records) {
       if (r.outcome === 'unfinished') continue;
@@ -192,7 +219,7 @@ export function recordSession(p: Progress, config: Config, summary: Summary, rec
   // A review asks only the regions just missed: its stats count, its score is no best.
   if (config.review) {
     const best: Best = { value: score.value, label: score.label, at: now };
-    return { progress: { ...p, stats }, best, previousBest: null, isNewBest: false, previousComboBest: null, isNewComboBest: false };
+    return { progress: { ...p, stats, schedule }, best, previousBest: null, isNewBest: false, previousComboBest: null, isNewComboBest: false };
   }
   const key = bestKey(config);
   const previousBest = p.bests[key] ?? null;
@@ -212,5 +239,5 @@ export function recordSession(p: Progress, config: Config, summary: Summary, rec
     if (isNewComboBest) combos = { ...p.combos, [key]: summary.maxCombo };
   }
 
-  return { progress: { ...p, stats, bests, combos, recent }, best, previousBest, isNewBest, previousComboBest, isNewComboBest };
+  return { progress: { ...p, stats, bests, combos, recent, schedule }, best, previousBest, isNewBest, previousComboBest, isNewComboBest };
 }

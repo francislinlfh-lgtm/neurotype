@@ -16,6 +16,8 @@ export interface Config {
    * settings and never sets a personal best.
    */
   review?: readonly string[];
+  /** With review: these are the regions due today across all decks, not one session's misses. */
+  due?: boolean;
 }
 
 export const LENGTHS: Record<LengthId, { label: string; timeMs?: number; questions?: number }> = {
@@ -30,8 +32,8 @@ export const RUSH = {
   base: 100,
   /** Points for the first correct answer after a structure was missed in the same run. */
   recoveredBase: 50,
-  /** A miss shows the answer for this long; it cannot be skipped. */
-  missLockMs: 900,
+  /** A miss shows the answer for this long; it cannot be skipped. The run's clock stops meanwhile. */
+  missLockMs: 1500,
 } as const;
 
 /** Combo → multiplier. The 5th straight correct answer is the first worth ×2. */

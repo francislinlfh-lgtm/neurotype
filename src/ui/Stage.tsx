@@ -1,12 +1,13 @@
 import type { Dispatch, RefObject } from 'react';
 import { VIEWS } from '../anatomy/views';
 import { namedGuess } from '../game/facts';
-import { activeMs, currentStructure, isRetry, maxLetters, questionLimit, reviewProgress, timeLimitMs, type Action, type State } from '../game/machine';
+import { clockMs, currentStructure, isRetry, maxLetters, questionLimit, reviewProgress, timeLimitMs, type Action, type State } from '../game/machine';
 import { multiplier } from '../game/types';
 import { Keyboard } from '../input/Keyboard';
 import { nextKeyId } from '../input/keyLayout';
 import { TypingLine } from '../input/TypingLine';
 import { BrainView } from '../viz/BrainView';
+import type { RushAdvice } from '../game/readiness';
 import { Feedback } from './Feedback';
 import { RegionFact } from './RegionFact';
 import { rushTrail } from '../game/scoring';
@@ -23,11 +24,13 @@ interface Props {
   onRestart: () => void;
   /** Personal-best label for the current settings, shown before a Rush starts. */
   best: string | null;
+  /** Before a free Rush on a deck the player doesn't know yet: a nudge toward recall. */
+  rushAdvice?: RushAdvice | null;
   keyboard: boolean;
   regionFunctions: boolean;
 }
 
-export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange, onRestart, best, keyboard, regionFunctions }: Props) {
+export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange, onRestart, best, rushAdvice = null, keyboard, regionFunctions }: Props) {
   const s = currentStructure(state);
   const view = VIEWS[s.view];
   const practice = state.config.mode === 'practice';
@@ -44,7 +47,7 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
   const progressText = review
     ? `${review.done}/${review.total}`
     : limit !== null
-      ? String(Math.max(0, Math.ceil((limit - activeMs(state, clock)) / 1000)))
+      ? String(Math.max(0, Math.ceil((limit - clockMs(state, clock)) / 1000)))
       : `${Math.min(state.records.length + (revealed ? 0 : 1), count ?? 0)}/${count}`;
 
   // Recall: a wrong name is shown on the figure (or beside it, when it lives on another view).
@@ -66,7 +69,7 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
       ) : (
         <div className="flex w-full max-w-[52rem] items-baseline justify-between gap-4 px-1 text-[1.35rem] tabular-nums">
           <span className={state.status === 'ready' ? 'text-dim' : 'text-accent'} aria-live="off">
-            {review && <span className="mr-2 text-sm text-sub">review</span>}
+            {review && <span className="mr-2 text-sm text-sub">{state.config.due ? 'due today' : 'review'}</span>}
             {progressText}
           </span>
           {retry && (
@@ -134,7 +137,7 @@ export function Stage({ state, dispatch, clock, inputRef, focused, onFocusChange
           <TypingLine state={state} dispatch={dispatch} inputRef={inputRef} focused={focused} onFocusChange={onFocusChange} />
         </div>
         {regionFunctions && <RegionFact state={state} />}
-        <Feedback state={state} best={best} />
+        <Feedback state={state} best={best} rushAdvice={state.day === null ? rushAdvice : null} />
         <div className="mt-3 flex items-center justify-center gap-6 text-sm short:mt-0">
           <button
             type="button"

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
-import { DECKS } from '../anatomy/structures';
+import { DECKS, findStructure, type Structure } from '../anatomy/structures';
 import type { Progress } from '../storage/progress';
 import { dailySeed, dayKey, isDaily } from './daily';
 import { initialState, lockRemaining, reducer, type State } from './machine';
@@ -18,9 +18,9 @@ const TIMED_ORDER_LENGTH = 240;
 export function deal(config: Config, progress: Pick<Progress, 'stats' | 'settings'>, today: Date = new Date()): { order: string[]; day: string | null } {
   const deck = DECKS[config.deck].structures;
   if (config.review) {
-    // Each missed structure once, shuffled; misses come back within the session (see requeue).
-    const ids = new Set(config.review);
-    const picked = deck.filter((s) => ids.has(s.id));
+    // Each structure once, shuffled; misses come back within the session (see requeue). A due
+    // review can span decks, so the ids are looked up across all of them.
+    const picked = [...new Set(config.review)].map(findStructure).filter((s): s is Structure => s !== undefined);
     return { order: buildOrder(picked, {}, picked.length, (Math.random() * 2 ** 32) >>> 0, false), day: null };
   }
   if (isDaily(config)) {

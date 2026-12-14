@@ -25,7 +25,8 @@ const DECK_TITLES: Record<DeckId, string> = {
   tracts: 'white-matter tracts, axial and coronal sections',
 };
 
-const LENGTH_ORDER: LengthId[] = ['time60', 'count10'];
+// The untimed round first: it is the one to learn a deck with.
+const LENGTH_ORDER: LengthId[] = ['count10', 'time60'];
 
 function Opt({ active, onClick, children, title }: { active: boolean; onClick: () => void; children: ReactNode; title?: string }) {
   return (
@@ -79,7 +80,16 @@ export function Header({ config, onConfig, onSettings, quiet, learning, onLearn 
   );
 }
 
-export function ConfigBar({ config, onConfig, quiet }: { config: Config; onConfig: (c: Config) => void; quiet: boolean }) {
+interface ConfigBarProps {
+  config: Config;
+  onConfig: (c: Config) => void;
+  quiet: boolean;
+  /** Regions due for review today, across all decks. */
+  due: number;
+  onDue: () => void;
+}
+
+export function ConfigBar({ config, onConfig, quiet, due, onDue }: ConfigBarProps) {
   return (
     <div className={`flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-sm transition-opacity duration-300 ${quiet ? 'opacity-0 hover:opacity-100 focus-within:opacity-100' : ''}`} aria-label="session options">
       {DECK_ORDER.map((d) => (
@@ -96,6 +106,19 @@ export function ConfigBar({ config, onConfig, quiet }: { config: Config; onConfi
               {l === 'count10' ? '10 questions' : LENGTHS[l].label}
             </Opt>
           ))}
+        </>
+      )}
+      {due > 0 && (
+        <>
+          <span className="mx-3 h-4 w-px bg-line" aria-hidden />
+          <button
+            type="button"
+            onClick={onDue}
+            title="regions whose next spaced review is today: a short untimed recall round across all decks"
+            className={`rounded px-2 py-1 transition-colors ${config.due ? 'text-accent' : 'bg-accent/15 text-accent hover:bg-accent/25'}`}
+          >
+            due today · {due}
+          </button>
         </>
       )}
     </div>

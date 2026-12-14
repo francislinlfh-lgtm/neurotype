@@ -252,3 +252,8 @@ export function findStructure(id: string): Structure | undefined {
   }
   return undefined;
 }
+
+/** The deck a structure id belongs to (ids are unique across decks). */
+export function deckOf(id: string): DeckId | undefined {
+  return DECK_ORDER.find((d) => DECKS[d].structures.some((s) => s.id === id));
+}

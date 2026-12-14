@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { dayNumber } from '../game/daily';
+import { RUSH_READY, type RushAdvice } from '../game/readiness';
 import { namedGuess } from '../game/facts';
 import { currentStructure, letterPattern, type State } from '../game/machine';
 
 /** One quiet line under the input. Fixed height so nothing below it jumps. */
-export function Feedback({ state, best = null }: { state: State; best?: string | null }) {
+export function Feedback({ state, best = null, rushAdvice = null }: { state: State; best?: string | null; rushAdvice?: RushAdvice | null }) {
   const fb = state.feedback;
   const rush = state.config.mode === 'rush';
   let content: ReactNode = null;
@@ -73,7 +74,13 @@ export function Feedback({ state, best = null }: { state: State; best?: string |
   } else if (state.status === 'ready' && state.config.review) {
     content = (
       <span className="text-dim">
-        review · {state.config.mode === 'practice' ? 'type each term you missed' : 'name each region you missed'}
+        {state.config.due ? (
+          <>
+            due today · <span className="hidden sm:inline">spaced review across your decks · </span>name each region
+          </>
+        ) : (
+          <>review · {state.config.mode === 'practice' ? 'type each term you missed' : 'name each region you missed'}</>
+        )}
         <span className="hidden sm:inline"> · no clock</span>
       </span>
     );
@@ -82,6 +89,22 @@ export function Feedback({ state, best = null }: { state: State; best?: string |
       <span className="text-dim">
         daily #{dayNumber(state.day)} · one attempt<span className="hidden sm:inline"> · the same regions for everyone today</span>
         {best ? <> · best <span className="text-sub">{best}</span></> : null}
+      </span>
+    );
+  } else if (state.status === 'ready' && rush && rushAdvice) {
+    // Rush drills speed on a deck already known; below that, recall teaches it faster.
+    content = (
+      <span className="text-dim">
+        {rushAdvice.firstTry === null ? (
+          <>
+            new to {rushAdvice.deck}? <span className="text-sub">learn it in recall first</span>
+          </>
+        ) : (
+          <>
+            {rushAdvice.deck} first-try {Math.round(rushAdvice.firstTry * 100)}%
+            <span className="hidden sm:inline"> · rush works best above {Math.round(RUSH_READY * 100)}%</span> · <span className="text-sub">try recall first</span>
+          </>
+        )}
       </span>
     );
   } else if (state.status === 'ready' && rush) {

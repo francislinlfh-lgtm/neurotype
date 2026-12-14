@@ -53,7 +53,7 @@ export function Results({ config, summary, outcome, previous, onRestart, onRevie
         ];
 
   const settings = config.review
-    ? `review · ${DECKS[config.deck].label} · ${config.review.length} ${config.review.length === 1 ? 'region' : 'regions'}`
+    ? `${config.due ? 'due today' : `review · ${DECKS[config.deck].label}`} · ${config.review.length} ${config.review.length === 1 ? 'region' : 'regions'}`
     : `${config.mode} · ${DECKS[config.deck].label} · ${LENGTHS[config.length].label === '10' ? '10 questions' : LENGTHS[config.length].label}`;
 
   return (
