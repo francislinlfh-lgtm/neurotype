@@ -1,7 +1,9 @@
 import { DECKS, findStructure, statKey, type DeckId } from '../anatomy/structures';
 import type { StatsMap, StructureStats } from '../game/order';
 import { bestScore, type RushSummary, type Summary } from '../game/scoring';
-import { dayOfDate, isReviewState, scheduleSession, seedSchedule, type Schedule } from '../game/schedule';
+import { foldConfusions, isConfusions, type Confusions } from '../game/confusions';
+import { EMPTY_STREAK, foldStreak, isStreak, type Streak } from '../game/streak';
+import { dayOfDate, dueKeys, gradeOf, localDay, isReviewState, scheduleSession, seedSchedule, type Schedule } from '../game/schedule';
 import type { Config, QuestionRecord } from '../game/types';
 import { DEFAULT_THEME, isHex, isThemeBase, isThemeId, type ThemeSettings } from '../ui/theme';
 
@@ -46,7 +48,42 @@ export interface Progress {
   daily: Record<string, DailyEntry>;
   /** When each region is next due for review, keyed like stats (see game/schedule.ts). */
   schedule: Schedule;
+  /** When this browser first finished a session (ms), or the earliest one still on record. */
+  startedAt: number | null;
+  /** First-try results over time, to show (and report anonymously) whether accuracy improved. */
+  trend: Trend;
+  /** Which regions this player mixes up with which (see game/confusions.ts). */
+  confusions: Confusions;
+  /** Days in a row with due reviews cleared or the daily done (see game/streak.ts). */
+  streak: Streak;
 }
+
+/**
+ * Graded answers in recall, rush and reviews as "1" (right first try, no help) or "0".
+ * `early` keeps the first TREND_WINDOW ever and then stops; `recent` keeps the latest
+ * TREND_WINDOW. Once there are twice that many, the two windows don't overlap.
+ */
+export interface Trend {
+  early: string;
+  recent: string;
+  answers: number;
+}
+
+export const TREND_WINDOW = 40;
+
+export function foldTrend(t: Trend, records: readonly QuestionRecord[]): Trend {
+  let { early, recent, answers } = t;
+  for (const r of records) {
+    if (gradeOf(r) === null) continue;
+    const bit = r.outcome === 'correct' && r.wrong === 0 && r.hints === 0 ? '1' : '0';
+    if (early.length < TREND_WINDOW) early += bit;
+    recent = (recent + bit).slice(-TREND_WINDOW);
+    answers += 1;
+  }
+  return { early, recent, answers };
+}
+
+const isBits = (s: unknown): s is string => typeof s === 'string' && s.length <= TREND_WINDOW && /^[01]*$/.test(s);
 
 /** How a Rush run compared with the player's bests when it finished. */
 export type RushComparison = Pick<SessionOutcome, 'previousBest' | 'isNewBest' | 'previousComboBest' | 'isNewComboBest'>;
@@ -68,7 +105,7 @@ export interface DailyEntry {
 export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'count10' };
 
 export function emptyProgress(): Progress {
-  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true, examDate: null, ...DEFAULT_THEME }, stats: {}, bests: {}, combos: {}, recent: [], daily: {}, schedule: {} };
+  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true, examDate: null, ...DEFAULT_THEME }, stats: {}, bests: {}, combos: {}, recent: [], daily: {}, schedule: {}, startedAt: null, trend: { early: '', recent: '', answers: 0 }, confusions: {}, streak: EMPTY_STREAK };
 }
 
 function isConfig(c: unknown): c is Config {
@@ -139,6 +176,19 @@ export function parseProgress(raw: string): Progress | null {
       daily: p.daily && typeof p.daily === 'object' ? Object.fromEntries(Object.entries(p.daily).filter(([, e]) => isDailyEntry(e))) : {},
       // Records saved before spaced review existed have no schedule: start one from their stats.
       schedule: p.schedule && typeof p.schedule === 'object' ? Object.fromEntries(Object.entries(p.schedule).filter(([, e]) => isReviewState(e))) : seedSchedule(stats),
+      // Records from before this field: the oldest session still listed is the best guess.
+      startedAt:
+        typeof p.startedAt === 'number' && Number.isFinite(p.startedAt) && p.startedAt > 0
+          ? p.startedAt
+          : Array.isArray(p.recent) && p.recent.length
+            ? Math.min(...p.recent.map((r) => (typeof r?.at === 'number' ? r.at : Infinity))) || null
+            : null,
+      trend:
+        p.trend && isBits(p.trend.early) && isBits(p.trend.recent) && Number.isInteger(p.trend.answers) && p.trend.answers >= 0
+          ? { early: p.trend.early, recent: p.trend.recent, answers: p.trend.answers }
+          : base.trend,
+      confusions: isConfusions(p.confusions) ? p.confusions : {},
+      streak: isStreak(p.streak) ? p.streak : EMPTY_STREAK,
     };
   } catch {
     return null;
@@ -206,6 +256,14 @@ export interface SessionOutcome {
 export function recordSession(p: Progress, config: Config, summary: Summary, records: QuestionRecord[], now: number): SessionOutcome {
   const stats = { ...p.stats };
   const schedule = scheduleSession(p.schedule, config.mode, records, now, dayOfDate(p.settings.examDate));
+  const startedAt = p.startedAt ?? now;
+  const trend = config.mode === 'practice' ? p.trend : foldTrend(p.trend, records);
+  const confusions = config.mode === 'practice' ? p.confusions : foldConfusions(p.confusions, records);
+  // The day counts toward the streak once nothing is left due (or it was the daily).
+  const today = localDay(now);
+  const answered = records.some((r) => gradeOf(r) !== null);
+  const counts = config.mode !== 'practice' && answered && (Boolean(config.daily) || dueKeys(schedule, today).length === 0);
+  const streak = foldStreak(p.streak, today, counts);
   if (config.mode === 'recall' || config.mode === 'rush') {
     for (const r of records) {
       if (r.outcome === 'unfinished') continue;
@@ -219,7 +277,7 @@ export function recordSession(p: Progress, config: Config, summary: Summary, rec
   // A review asks only the regions just missed: its stats count, its score is no best.
   if (config.review) {
     const best: Best = { value: score.value, label: score.label, at: now };
-    return { progress: { ...p, stats, schedule }, best, previousBest: null, isNewBest: false, previousComboBest: null, isNewComboBest: false };
+    return { progress: { ...p, stats, schedule, startedAt, trend, confusions, streak }, best, previousBest: null, isNewBest: false, previousComboBest: null, isNewComboBest: false };
   }
   const key = bestKey(config);
   const previousBest = p.bests[key] ?? null;
@@ -239,5 +297,5 @@ export function recordSession(p: Progress, config: Config, summary: Summary, rec
     if (isNewComboBest) combos = { ...p.combos, [key]: summary.maxCombo };
   }
 
-  return { progress: { ...p, stats, bests, combos, recent, schedule }, best, previousBest, isNewBest, previousComboBest, isNewComboBest };
+  return { progress: { ...p, stats, bests, combos, recent, schedule, startedAt, trend, confusions, streak }, best, previousBest, isNewBest, previousComboBest, isNewComboBest };
 }

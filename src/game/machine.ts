@@ -61,6 +61,12 @@ export interface State {
   letters: number;
   /** Recall/Rush: canonical names of other structures named for this question. */
   confused: string[];
+  /**
+   * Active ms from the question appearing to the first character typed: recognition time,
+   * without the typing (which on a phone can swamp it). Null until then, and for a session's
+   * first question, whose clock only starts with that keystroke.
+   */
+  firstKeyMs: number | null;
   feedback: Feedback | null;
   nonce: number;
   records: QuestionRecord[];
@@ -136,6 +142,7 @@ export function initialState(config: Config, order: string[], day: string | null
     correctKeystrokes: 0,
     letters: 0,
     confused: [],
+    firstKeyMs: null,
     feedback: null,
     nonce: 0,
     records: [],
@@ -229,11 +236,12 @@ function record(state: State, now: number, outcome: QuestionRecord['outcome'], e
     correctKeystrokes: state.correctKeystrokes,
     partialChars: 0,
     ...(state.confused.length ? { confused: state.confused } : {}),
+    ...(state.firstKeyMs !== null ? { firstKeyMs: state.firstKeyMs } : {}),
     ...extra,
   };
 }
 
-const freshQuestion = { input: '', wrong: 0, hints: 0, slips: 0, keystrokes: 0, correctKeystrokes: 0, letters: 0, confused: [] as string[], phase: 'answering' as const };
+const freshQuestion = { input: '', wrong: 0, hints: 0, slips: 0, keystrokes: 0, correctKeystrokes: 0, letters: 0, confused: [] as string[], firstKeyMs: null, phase: 'answering' as const };
 
 /** Move to the next question, or finish if the session is complete. */
 function moveOn(state: State, now: number, feedback: Feedback | null): State {
@@ -397,6 +405,9 @@ export function reducer(state: State, action: Action): State {
       if (value === state.input) return state;
 
       let st = state.status === 'ready' ? start(state, action.now) : state;
+      if (state.status !== 'ready' && st.firstKeyMs === null && value.length > 0) {
+        st = { ...st, firstKeyMs: Math.max(0, activeMs(st, action.now) - st.shownAt) };
+      }
 
       if (practice) {
         // Count newly typed characters (anything after the common prefix of old and new).

@@ -3,9 +3,11 @@
  * finished sessions and what the player did with the form.
  *
  * - Never during a game: the app only asks on a results screen.
- * - Not before the third completed session (so never on the first).
+ * - The form asks whether the game is helping, which takes time to judge: not before the
+ *   sixth completed session, and not before a week after the first one.
  * - At most once per browser session, and at most once in any 7 days.
- * - 7 days after it was dismissed, 60 days after feedback was sent (manually or not).
+ * - 7 days after it was dismissed, 30 days after feedback was sent (manually or not), so a
+ *   player can say again a month later whether it is still helping.
  * - If localStorage is unavailable the cooldowns can't be kept, so it never opens by itself.
  *   The manual entry points always work.
  */
@@ -14,11 +16,13 @@ const DAY = 24 * 60 * 60 * 1000;
 
 export const PROMPT_RULES = {
   /** The form can first open on the results of this completed session. */
-  minSessions: 3,
+  minSessions: 6,
+  /** …and only this long after the first completed session. */
+  minAgeMs: 7 * DAY,
   /** At most one automatic prompt in this window, however it ended. */
   promptGapMs: 7 * DAY,
   dismissCooldownMs: 7 * DAY,
-  submitCooldownMs: 60 * DAY,
+  submitCooldownMs: 30 * DAY,
 } as const;
 
 export const STORAGE_KEY = 'neurotype:feedback:v1';
@@ -27,12 +31,14 @@ export const SESSION_FLAG = 'neurotype:feedback:prompted';
 export interface FeedbackState {
   /** Completed sessions with at least one answer. */
   sessions: number;
+  /** When the first of them finished. */
+  firstAt: number | null;
   lastPromptAt: number | null;
   lastDismissAt: number | null;
   lastSubmitAt: number | null;
 }
 
-export const EMPTY_STATE: FeedbackState = { sessions: 0, lastPromptAt: null, lastDismissAt: null, lastSubmitAt: null };
+export const EMPTY_STATE: FeedbackState = { sessions: 0, firstAt: null, lastPromptAt: null, lastDismissAt: null, lastSubmitAt: null };
 
 /** The two storages the rules need, so tests can pass in fakes. */
 export interface PromptStorage {
@@ -65,6 +71,7 @@ export function readState(storage: PromptStorage): FeedbackState {
     const p = JSON.parse(raw) as Partial<FeedbackState>;
     return {
       sessions: typeof p.sessions === 'number' && Number.isInteger(p.sessions) && p.sessions >= 0 ? p.sessions : 0,
+      firstAt: timeOrNull(p.firstAt),
       lastPromptAt: timeOrNull(p.lastPromptAt),
       lastDismissAt: timeOrNull(p.lastDismissAt),
       lastSubmitAt: timeOrNull(p.lastSubmitAt),
@@ -112,6 +119,7 @@ export function resetMemoryFlag(): void {
 export function eligible(state: FeedbackState, now: number, promptedThisSession: boolean): boolean {
   if (promptedThisSession) return false;
   if (state.sessions < PROMPT_RULES.minSessions) return false;
+  if (state.firstAt === null || now - state.firstAt < PROMPT_RULES.minAgeMs) return false;
   const since = (t: number | null) => (t === null ? Infinity : now - t);
   if (since(state.lastPromptAt) < PROMPT_RULES.promptGapMs) return false;
   if (since(state.lastDismissAt) < PROMPT_RULES.dismissCooldownMs) return false;
@@ -131,7 +139,8 @@ export function recordFinishedSession(storage: PromptStorage, token: object, ans
   counted.add(token);
   if (!answered || !storage.local) return { counted: false, prompt: false };
   const state = readState(storage);
-  const next = { ...state, sessions: state.sessions + 1 };
+  // Browsers counted before firstAt existed start their week from the next session.
+  const next = { ...state, sessions: state.sessions + 1, firstAt: state.firstAt ?? now };
   writeState(storage, next);
   return { counted: true, prompt: eligible(next, now, promptedThisBrowserSession(storage)) };
 }

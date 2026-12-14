@@ -78,6 +78,8 @@ export interface QuestionRecord {
   combo?: number;
   /** Active (unpaused) time from the question appearing to its resolution. */
   latencyMs: number;
+  /** Active time from the question appearing to the first character typed (absent when unknown). */
+  firstKeyMs?: number;
   /** Practice: characters typed and how many matched the prompt. */
   keystrokes: number;
   correctKeystrokes: number;

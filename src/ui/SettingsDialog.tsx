@@ -173,7 +173,7 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
           </div>
         )}
 
-        <Row title="feedback" body="Tell us what works and what doesn’t. Only a 1–5 rating is required, and nothing that identifies you is stored.">
+        <Row title="feedback" body="Tell us whether neurotype is helping you learn, and whether a test score changed. Only the first question is required, and nothing that identifies you is stored.">
           <button type="button" onClick={onFeedback} className="rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
             send
           </button>

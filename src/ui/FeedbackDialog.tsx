@@ -1,5 +1,17 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
-import { COMMENT_MAX, IMPROVEMENTS, PURPOSES, type FeedbackMode, type FeedbackSource, type Improvement, type Purpose } from '../feedback/fields';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import {
+  COMMENT_MAX,
+  HELPED_LABELS,
+  NOTICED,
+  SCORE_CHANGES,
+  STAGES,
+  type FeedbackMode,
+  type FeedbackSource,
+  type Noticed,
+  type ProgressSnapshot,
+  type ScoreChange,
+  type StudyStage,
+} from '../feedback/fields';
 import { deviceType, IdempotencyKeys, sendFeedback, type SendOutcome } from '../feedback/submit';
 import { APP_VERSION } from '../feedback/version';
 
@@ -9,6 +21,8 @@ interface Props {
   mode: FeedbackMode;
   /** Completed sessions so far, read when the form is sent. */
   sessionNumber: () => number;
+  /** What the game measured, read when the form is sent. */
+  snapshot: () => ProgressSnapshot;
   /** The backend confirmed the row. Fires even if the dialog was closed while sending. */
   onSubmitted: () => void;
   onClose: (reason: 'dismissed' | 'done') => void;
@@ -27,13 +41,18 @@ const ERROR_TEXT: Record<Exclude<SendOutcome, { ok: true }>['error'], string> = 
 /** Closes the thank-you on its own after this long. */
 const THANKS_MS = 2600;
 
-export function FeedbackDialog({ open, source, mode, sessionNumber, onSubmitted, onClose }: Props) {
+/**
+ * The feedback form asks whether Neurotype is helping people learn: how much (required),
+ * where they noticed it, and whether a real test score changed. An anonymous summary of what
+ * the game measured goes with it, so self-report can be compared with in-game progress.
+ */
+export function FeedbackDialog({ open, source, mode, sessionNumber, snapshot, onSubmitted, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
-  const [rating, setRating] = useState(0);
-  const [hover, setHover] = useState(0);
-  const [purpose, setPurpose] = useState<Purpose | null>(null);
-  const [improvements, setImprovements] = useState<Improvement[]>([]);
+  const [helped, setHelped] = useState(0);
+  const [noticed, setNoticed] = useState<Noticed[]>([]);
+  const [scoreChange, setScoreChange] = useState<ScoreChange | null>(null);
+  const [stage, setStage] = useState<StudyStage | null>(null);
   const [comment, setComment] = useState('');
   const [website, setWebsite] = useState(''); // honeypot
   const [status, setStatus] = useState<Status>({ kind: 'idle' });
@@ -43,17 +62,17 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, onSubmitted,
   const live = useRef(false);
   /** Bumped on every open, so a reply to an earlier form can't land on a new one. */
   const generation = useRef(0);
-  const ids = { title: useId(), rating: useId(), purpose: useId(), improve: useId(), comment: useId(), count: useId(), status: useId() };
+  const ids = { title: useId(), helped: useId(), noticed: useId(), score: useId(), stage: useId(), comment: useId(), count: useId(), status: useId() };
 
   // Fresh form each time it opens; the native dialog handles focus trapping and Esc.
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
     if (open && !d.open) {
-      setRating(0);
-      setHover(0);
-      setPurpose(null);
-      setImprovements([]);
+      setHelped(0);
+      setNoticed([]);
+      setScoreChange(null);
+      setStage(null);
       setComment('');
       setWebsite('');
       setStatus({ kind: 'idle' });
@@ -75,19 +94,20 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, onSubmitted,
     return () => window.clearTimeout(t);
   }, [status.kind, open, onClose]);
 
-  const dirty = rating > 0 || comment.trim() !== '' || purpose !== null || improvements.length > 0;
+  const dirty = helped > 0 || comment.trim() !== '' || noticed.length > 0 || scoreChange !== null || stage !== null;
   const close = () => onClose(status.kind === 'done' ? 'done' : 'dismissed');
 
   const send = async () => {
-    if (sending.current || rating < 1) return; // rapid clicks and Enter repeats stop here
+    if (sending.current || helped < 1) return; // rapid clicks and Enter repeats stop here
     sending.current = true;
     const gen = generation.current;
     setStatus({ kind: 'sending' });
-    const answers = { rating, purpose, improvements: [...improvements].sort(), comment: comment.trim() };
+    const answers = { helped, noticed: [...noticed].sort(), scoreChange, stage, comment: comment.trim() };
     const outcome = await sendFeedback(
       {
         id: keys.current.keyFor(answers),
         ...answers,
+        progress: snapshot(),
         mode,
         session: sessionNumber(),
         device: deviceType(),
@@ -150,32 +170,35 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, onSubmitted,
             noValidate
           >
             <fieldset className="m-0 border-0 p-0" disabled={busy}>
-              <Legend id={ids.rating}>
-                How was your experience? <span className="text-dim">required</span>
+              <Legend id={ids.helped}>
+                How much has neurotype helped you learn neuroanatomy? <span className="text-dim">required</span>
               </Legend>
-              <Stars value={rating} hover={hover} onHover={setHover} onChange={setRating} labelledBy={ids.rating} />
-            </fieldset>
-
-            <fieldset className="m-0 mt-6 border-0 p-0" disabled={busy}>
-              <Legend id={ids.purpose}>What brought you to Neurotype?</Legend>
-              <div role="radiogroup" aria-labelledby={ids.purpose} className="flex flex-wrap gap-2">
-                {PURPOSES.map((p) => (
-                  <Chip key={p.key} role="radio" checked={purpose === p.key} onClick={() => setPurpose(purpose === p.key ? null : p.key)}>
-                    {p.label}
-                  </Chip>
+              <div role="radiogroup" aria-labelledby={ids.helped} className="grid grid-cols-5 gap-1.5">
+                {HELPED_LABELS.map((label, i) => (
+                  <button
+                    key={label}
+                    type="button"
+                    role="radio"
+                    aria-checked={helped === i + 1}
+                    onClick={() => setHelped(i + 1)}
+                    className={`flex flex-col items-center rounded border px-1 py-2 text-xs transition-colors ${helped === i + 1 ? 'border-accent/60 bg-accent/10 text-accent' : 'border-line/60 text-sub hover:border-line hover:text-text'}`}
+                  >
+                    <span className="text-base tabular-nums">{i + 1}</span>
+                    <span className="mt-0.5 text-center leading-tight">{label}</span>
+                  </button>
                 ))}
               </div>
             </fieldset>
 
             <fieldset className="m-0 mt-6 border-0 p-0" disabled={busy}>
-              <Legend id={ids.improve}>
-                What could we improve? <span className="text-dim">pick any</span>
+              <Legend id={ids.noticed}>
+                Where have you noticed a difference? <span className="text-dim">pick any</span>
               </Legend>
-              <div role="group" aria-labelledby={ids.improve} className="flex flex-wrap gap-2">
-                {IMPROVEMENTS.map((m) => {
-                  const on = improvements.includes(m.key);
+              <div role="group" aria-labelledby={ids.noticed} className="flex flex-wrap gap-2">
+                {NOTICED.map((m) => {
+                  const on = noticed.includes(m.key);
                   return (
-                    <Chip key={m.key} role="checkbox" checked={on} onClick={() => setImprovements(on ? improvements.filter((k) => k !== m.key) : [...improvements, m.key])}>
+                    <Chip key={m.key} role="checkbox" checked={on} onClick={() => setNoticed(on ? noticed.filter((k) => k !== m.key) : [...noticed, m.key])}>
                       {m.label}
                     </Chip>
                   );
@@ -183,9 +206,31 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, onSubmitted,
               </div>
             </fieldset>
 
+            <fieldset className="m-0 mt-6 border-0 p-0" disabled={busy}>
+              <Legend id={ids.score}>Since you started using neurotype, has an anatomy test or exam score changed?</Legend>
+              <div role="radiogroup" aria-labelledby={ids.score} className="flex flex-wrap gap-2">
+                {SCORE_CHANGES.map((p) => (
+                  <Chip key={p.key} role="radio" checked={scoreChange === p.key} onClick={() => setScoreChange(scoreChange === p.key ? null : p.key)}>
+                    {p.label}
+                  </Chip>
+                ))}
+              </div>
+            </fieldset>
+
+            <fieldset className="m-0 mt-6 border-0 p-0" disabled={busy}>
+              <Legend id={ids.stage}>Where are you in your studies?</Legend>
+              <div role="radiogroup" aria-labelledby={ids.stage} className="flex flex-wrap gap-2">
+                {STAGES.map((p) => (
+                  <Chip key={p.key} role="radio" checked={stage === p.key} onClick={() => setStage(stage === p.key ? null : p.key)}>
+                    {p.label}
+                  </Chip>
+                ))}
+              </div>
+            </fieldset>
+
             <div className="mt-6">
               <label htmlFor={ids.comment} className="mb-2 block text-sm">
-                Anything else you’d like us to know?
+                What helped most, or what would help you learn more?
               </label>
               <textarea
                 id={ids.comment}
@@ -217,14 +262,16 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, onSubmitted,
             </p>
 
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
-              <p className="m-0 text-xs leading-snug text-dim">Anonymous: no name, email or IP is stored.</p>
+              <p className="m-0 text-xs leading-snug text-dim">
+                Anonymous: no name, email or IP is stored. Your answers go with a summary of what the game measured: days since you started, regions learned, and first-try accuracy at the start and lately.
+              </p>
               <div className="flex shrink-0 items-center justify-end gap-2">
                 <button type="button" onClick={close} className="rounded px-3 py-2 text-sm text-sub transition-colors hover:text-text">
                   {source === 'automatic' ? 'not now' : 'cancel'}
                 </button>
                 <button
                   type="submit"
-                  disabled={rating < 1 || busy}
+                  disabled={helped < 1 || busy}
                   aria-describedby={ids.status}
                   className="rounded bg-accent/15 px-4 py-2 text-sm text-accent transition-colors hover:bg-accent/25 disabled:cursor-not-allowed disabled:bg-bg disabled:text-dim"
                 >
@@ -258,56 +305,5 @@ function Chip({ role, checked, onClick, children }: { role: 'radio' | 'checkbox'
     >
       {children}
     </button>
-  );
-}
-
-const STAR = 'M12 2.8l2.75 5.57 6.15.9-4.45 4.33 1.05 6.12L12 16.83l-5.5 2.89 1.05-6.12L3.1 9.27l6.15-.9z';
-
-/** Five stars as a radio group: click, or arrow keys once focused. */
-function Stars({ value, hover, onHover, onChange, labelledBy }: { value: number; hover: number; onHover: (n: number) => void; onChange: (n: number) => void; labelledBy: string }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const shown = hover || value;
-  const onKey = (e: KeyboardEvent<HTMLButtonElement>, n: number) => {
-    const step = e.key === 'ArrowRight' || e.key === 'ArrowUp' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowDown' ? -1 : 0;
-    if (!step) return;
-    e.preventDefault();
-    const next = Math.min(5, Math.max(1, (value || n) + step));
-    onChange(next);
-    refs.current[next - 1]?.focus();
-  };
-  return (
-    <div className="flex items-center gap-3">
-      <div role="radiogroup" aria-labelledby={labelledBy} className="flex gap-1" onMouseLeave={() => onHover(0)}>
-        {[1, 2, 3, 4, 5].map((n) => (
-          <button
-            key={n}
-            ref={(el) => {
-              refs.current[n - 1] = el;
-            }}
-            type="button"
-            role="radio"
-            aria-checked={value === n}
-            aria-label={`${n} of 5`}
-            tabIndex={value === n || (value === 0 && n === 1) ? 0 : -1}
-            onClick={() => onChange(n)}
-            onMouseEnter={() => onHover(n)}
-            onKeyDown={(e) => onKey(e, n)}
-            className="rounded p-1 text-line transition-colors disabled:opacity-60"
-          >
-            <svg width="28" height="28" viewBox="0 0 24 24" aria-hidden className="block">
-              <path
-                d={STAR}
-                strokeWidth="1.4"
-                strokeLinejoin="round"
-                className={n <= shown ? (hover && n > value ? 'fill-accent/40 stroke-accent/70' : 'fill-accent stroke-accent') : 'fill-transparent stroke-sub'}
-              />
-            </svg>
-          </button>
-        ))}
-      </div>
-      <span className="text-sm text-sub tabular-nums" aria-hidden>
-        {value ? `${value} / 5` : ''}
-      </span>
-    </div>
   );
 }

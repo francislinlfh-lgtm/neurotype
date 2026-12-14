@@ -2,7 +2,8 @@ import { regionFunction } from '../anatomy/functions';
 import { whereIs } from '../anatomy/landmarks';
 import { DECK_ORDER, DECKS, statKey, type DeckId, type Structure } from '../anatomy/structures';
 import type { StatsMap } from './order';
-import { stageOf, type Schedule, type Stage } from './schedule';
+import { partnersOf, type Confusions } from './confusions';
+import { stageOf, structureForKey, type Schedule, type Stage } from './schedule';
 
 /** What the learn tab browses: one deck, or every deck in order. */
 export type LearnDeck = DeckId | 'all';
@@ -34,9 +35,11 @@ export interface LearnCard {
   record: { seen: number; correct: number } | null;
   /** Where it stands in spaced review, and days until it is next due (0: today or overdue). */
   review: { stage: Stage; inDays: number | null };
+  /** Regions the player has mixed up with this one, most often first. */
+  mixups: { name: string; count: number }[];
 }
 
-export function learnCard(s: Structure, stats: StatsMap, schedule: Schedule = {}, today = 0): LearnCard {
+export function learnCard(s: Structure, stats: StatsMap, schedule: Schedule = {}, today = 0, confusions: Confusions = {}): LearnCard {
   const st = stats[statKey(s)];
   const e = schedule[statKey(s)];
   return {
@@ -45,6 +48,12 @@ export function learnCard(s: Structure, stats: StatsMap, schedule: Schedule = {}
     does: regionFunction(s.name) ?? null,
     record: st && st.seen > 0 ? { seen: st.seen, correct: st.correct } : null,
     review: { stage: stageOf(e), inDays: e && e.step > 0 ? Math.max(0, e.due - today) : null },
+    mixups: partnersOf(confusions, statKey(s))
+      .slice(0, 3)
+      .flatMap((p) => {
+        const other = structureForKey(p.key);
+        return other ? [{ name: other.name, count: p.count }] : [];
+      }),
   };
 }
 

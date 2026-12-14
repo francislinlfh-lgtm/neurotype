@@ -1,4 +1,5 @@
 import { DECK_ORDER, DECKS, findStructure, statKey, type Structure } from '../anatomy/structures';
+import { partnersOf, type Confusions } from './confusions';
 import type { StatsMap } from './order';
 import type { Mode, QuestionRecord } from './types';
 
@@ -22,6 +23,16 @@ export const MASTERED_STEP = 6;
 export const EXAM_GAP_SHARE = 0.15;
 /** A due review asks at most this many regions; the rest wait for the next round. */
 export const DUE_SESSION_MAX = 20;
+/** Regions a due review may add because they are mixed up with one that is due. */
+export const DUE_PARTNERS_MAX = 4;
+/**
+ * A clean answer counts as "hard" (keep the rung) when the player took much longer than usual
+ * to start typing it: correct but not yet fluent. Usual = their median in the same session,
+ * once there are enough answers to tell; and never under a few seconds.
+ */
+export const SLOW_FACTOR = 2.5;
+export const SLOW_MIN_MS = 4000;
+const SLOW_SAMPLE = 5;
 
 export interface ReviewState {
   /** Rung on the ladder (see STEPS). */
@@ -57,10 +68,23 @@ export function dayOfDate(date: string | null | undefined): number | null {
  * How a question went, for scheduling: a skip or a wrong structure is "again", a correct answer
  * after a wrong one or a hint (letters or a related-term nudge) is "hard", a clean one is "good".
  */
-export function gradeOf(r: QuestionRecord): Grade | null {
+export function gradeOf(r: QuestionRecord, slowMs = Infinity): Grade | null {
   if (r.outcome === 'unfinished') return null;
   if (r.outcome !== 'correct') return 'again';
-  return r.wrong > 0 || r.hints > 0 ? 'hard' : 'good';
+  if (r.wrong > 0 || r.hints > 0) return 'hard';
+  return r.firstKeyMs !== undefined && r.firstKeyMs > slowMs ? 'hard' : 'good';
+}
+
+/** The "much slower than usual" line for this session's answers (Infinity when there's too little to judge). */
+export function slowLine(records: readonly QuestionRecord[]): number {
+  const times = records
+    .filter((r) => r.outcome === 'correct' && r.wrong === 0 && r.hints === 0 && r.firstKeyMs !== undefined)
+    .map((r) => r.firstKeyMs!)
+    .sort((a, b) => a - b);
+  if (times.length < SLOW_SAMPLE) return Infinity;
+  const mid = times.length / 2;
+  const median = times.length % 2 ? times[Math.floor(mid)]! : (times[mid - 1]! + times[mid]!) / 2;
+  return Math.max(SLOW_MIN_MS, SLOW_FACTOR * median);
 }
 
 /** The gap for a rung, shortened so that reviews keep coming as the exam gets close. */
@@ -94,9 +118,10 @@ function scheduled(step: number, today: number, examDay: number | null, prev: Re
 export function scheduleSession(schedule: Schedule, mode: Mode, records: readonly QuestionRecord[], now: number, examDay: number | null): Schedule {
   if (mode === 'practice') return schedule;
   const today = localDay(now);
+  const slow = slowLine(records);
   const byKey = new Map<string, Grade[]>();
   for (const r of records) {
-    const g = gradeOf(r);
+    const g = gradeOf(r, slow);
     const s = findStructure(r.structureId);
     if (!g || !s) continue;
     const k = statKey(s);
@@ -154,11 +179,19 @@ export function dueKeys(schedule: Schedule, today: number): string[] {
     .map(([k]) => k);
 }
 
-/** Structure ids for a due review: the most urgent regions, capped to one short session. */
-export function dueReviewIds(schedule: Schedule, today: number, max = DUE_SESSION_MAX): string[] {
-  return dueKeys(schedule, today)
-    .slice(0, max)
-    .map((k) => BY_KEY.get(k)!.id);
+/**
+ * Structure ids for a due review: the most urgent regions, capped to one short session, plus
+ * a few regions the player mixes up with them, so confusable pairs are practised together.
+ */
+export function dueReviewIds(schedule: Schedule, today: number, confusions: Confusions = {}, max = DUE_SESSION_MAX): string[] {
+  const keys = dueKeys(schedule, today).slice(0, max);
+  const extra: string[] = [];
+  for (const k of keys) {
+    if (extra.length >= DUE_PARTNERS_MAX) break;
+    const p = partnersOf(confusions, k).find((x) => BY_KEY.has(x.key) && !keys.includes(x.key) && !extra.includes(x.key));
+    if (p) extra.push(p.key);
+  }
+  return [...keys, ...extra].map((k) => BY_KEY.get(k)!.id);
 }
 
 /**

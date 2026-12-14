@@ -270,7 +270,23 @@ ladder of review gaps: 1, 3, 7, 14, 28 and 56 days (`src/game/schedule.ts`).
   gap) first; misses come back within the round, as in a review.
 - **Exam date (settings):** no gap is longer than 15% of the days left, so everything comes back
   before the exam. After the date passes, the ladder is back to normal.
-- **The learn tab** shows each region's stage and when it is next due.
+- **Slow but correct:** a clean answer that took far longer than usual to start typing (more
+  than 2.5× the session's median time to first keystroke, and over 4 s; judged once there are
+  five clean answers) keeps its rung instead of climbing: right, but not yet fluent. Time to the
+  first keystroke is used so that typing speed on a phone doesn't count.
+- **Mix-ups:** every "shown A, named B" is counted (`src/game/confusions.ts`). A due review adds
+  up to four regions that are mixed up with the due ones, so confusable pairs come up together,
+  and the learn tab lists a region's mix-ups ("often confused with postcentral gyrus (3×)").
+- **The learn tab** shows each region's stage and when it is next due. Its progress strip is a
+  mastery map: each segment is coloured by stage (new, learning, learned, mastered), with the
+  counts underneath, and the player's first-try accuracy over their first 40 answers against
+  their latest 40 once there are 80 ("first try 45% → 80%").
+- **Streak:** days in a row on which the player cleared what was due (or played when nothing
+  was), or finished the daily, shown from two days in the session bar
+  (`src/game/streak.ts`). Up to two missed days are bridged automatically, one bridge is earned
+  back every 7 days, and a lost streak quietly starts again: no "you broke your streak" message.
+- **After a due review**, the results say why it felt hard: spaced review is harder than
+  cramming, and that effort is what makes it last.
 - **Existing players:** a progress record from before spaced review gets a schedule from its
   stats: every region already named correctly on the first try is treated as learned on the day
   it was last seen.
@@ -342,11 +358,13 @@ replay. No server is involved, so nothing stops that, and the shared text is sel
 
 ## Feedback
 
-A **feedback** link in the footer, and a row in settings, open a short form: a 1–5 rating
-(required), why you play, what to improve, and an optional note of up to 1,000 characters.
-After the third completed session the form also offers itself once over the results screen,
-never during play. It then stays away for 7 days after being dismissed, or 60 days after
-feedback is sent.
+A **feedback** link in the footer, and a row in settings, open a short form about whether
+Neurotype is helping: how much (1–5, required), where the player noticed a difference, whether
+an anatomy test score changed since they started, their study stage, and an optional note. An
+anonymous summary of what the game measured goes with it (days since starting, regions
+learned, first-try accuracy at the start and lately). After six completed sessions and a week
+since the first, the form also offers itself once over the results screen, never during play.
+It then stays away for 7 days after being dismissed, or 30 days after feedback is sent.
 
 Each submission goes to `/api/feedback` on the site's own domain. The Worker checks it and
 forwards it, with a shared secret, to a Google Apps Script that appends one row to a Google
@@ -374,6 +392,7 @@ src/
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
              scoring.ts (summaries), daily.ts (daily seed, numbering, share text),
              schedule.ts (spaced review ladder, due list), readiness.ts (when to suggest recall over rush),
+             confusions.ts (mix-ups), streak.ts (the forgiving streak),
              facts.ts (the notes under the answer, without spoilers; where a wrong name points),
              learn.ts (the learn tab's lists and cards),
              useGame.ts (dealing, clocks, reveal timer, auto-pause)

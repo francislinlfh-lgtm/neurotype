@@ -24,6 +24,7 @@ import { Learn } from './ui/Learn';
 import type { LearnDeck } from './game/learn';
 import { applyTheme } from './ui/theme';
 import { dueReviewIds, localDay } from './game/schedule';
+import { currentStreak } from './game/streak';
 import { rushAdvice } from './game/readiness';
 import { deckOf } from './anatomy/structures';
 import { Results } from './ui/Results';
@@ -32,6 +33,7 @@ import { SettingsDialog } from './ui/SettingsDialog';
 import { Stage } from './ui/Stage';
 import { feedbackMode, useFeedbackPrompt } from './feedback/useFeedbackPrompt';
 import { FeedbackDialog } from './ui/FeedbackDialog';
+import { progressSnapshot } from './feedback/snapshot';
 import { trackFinish, trackStart } from './analytics/track';
 
 interface Finished {
@@ -127,7 +129,7 @@ export function App() {
 
   // Spaced review: the regions due today across every deck, as one short untimed recall round.
   const today = localDay(Date.now());
-  const dueIds = useMemo(() => dueReviewIds(progress.schedule, today), [progress.schedule, today]);
+  const dueIds = useMemo(() => dueReviewIds(progress.schedule, today, progress.confusions), [progress.schedule, progress.confusions, today]);
   const startDue = useCallback(() => {
     if (!dueIds.length) return;
     const deck = deckOf(dueIds[0]!) ?? progressRef.current.config.deck;
@@ -276,7 +278,7 @@ export function App() {
 
   let body;
   if (learning) {
-    body = <Learn deck={learnDeck} stats={progress.stats} schedule={progress.schedule} active={!settingsOpen && !feedbackOpen} onQuiz={quizFromLearn} />;
+    body = <Learn deck={learnDeck} stats={progress.stats} schedule={progress.schedule} confusions={progress.confusions} trend={progressSnapshot(progress, Date.now())} active={!settingsOpen && !feedbackOpen} onQuiz={quizFromLearn} />;
   } else if (finished) {
     const s = finished.summary;
     body =
@@ -336,7 +338,7 @@ export function App() {
     <div className="mx-auto flex min-h-full w-full max-w-[72rem] flex-col px-4 py-5 sm:px-8 sm:py-7 short:py-3">
       <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} learning={learning} onLearn={openLearn} />
       <div className="mt-6 short:mt-2">
-        {learning ? <LearnBar deck={learnDeck} onDeck={setLearnDeck} /> : <ConfigBar config={finished?.config.due || state.config.due ? { ...config, due: true } : config} onConfig={changeConfig} quiet={quiet} due={dueIds.length} onDue={startDue} />}
+        {learning ? <LearnBar deck={learnDeck} onDeck={setLearnDeck} /> : <ConfigBar config={finished?.config.due || state.config.due ? { ...config, due: true } : config} onConfig={changeConfig} quiet={quiet} due={dueIds.length} onDue={startDue} streak={currentStreak(progress.streak, today)} />}
       </div>
 
       <main className="flex flex-1 flex-col items-center justify-center py-8 short:py-2">{body}</main>
@@ -348,6 +350,7 @@ export function App() {
         source={feedback.dialog?.source ?? 'manual'}
         mode={feedback.dialog?.mode ?? 'practice'}
         sessionNumber={feedback.sessionNumber}
+        snapshot={() => progressSnapshot(progressRef.current, Date.now())}
         onSubmitted={feedback.submitted}
         onClose={closeFeedback}
       />

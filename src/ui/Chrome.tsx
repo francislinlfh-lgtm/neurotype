@@ -87,9 +87,11 @@ interface ConfigBarProps {
   /** Regions due for review today, across all decks. */
   due: number;
   onDue: () => void;
+  /** Days in a row of clearing due reviews (shown from 2). */
+  streak: number;
 }
 
-export function ConfigBar({ config, onConfig, quiet, due, onDue }: ConfigBarProps) {
+export function ConfigBar({ config, onConfig, quiet, due, onDue, streak }: ConfigBarProps) {
   return (
     <div className={`flex flex-wrap items-center justify-center gap-x-1 gap-y-1 text-sm transition-opacity duration-300 ${quiet ? 'opacity-0 hover:opacity-100 focus-within:opacity-100' : ''}`} aria-label="session options">
       {DECK_ORDER.map((d) => (
@@ -120,6 +122,11 @@ export function ConfigBar({ config, onConfig, quiet, due, onDue }: ConfigBarProp
             due today · {due}
           </button>
         </>
+      )}
+      {streak >= 2 && (
+        <span className={`text-dim ${due > 0 ? 'ml-2' : 'ml-3'}`} title="days in a row with due reviews cleared or the daily done; up to two missed days are bridged">
+          {streak}-day streak
+        </span>
       )}
     </div>
   );

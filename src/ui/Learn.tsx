@@ -4,6 +4,10 @@ import { VIEWS } from '../anatomy/views';
 import { acceptedAnswers, normalize } from '../game/answer';
 import { learnCard, learnList, reviewLine, step, type LearnDeck } from '../game/learn';
 import { localDay, type Schedule } from '../game/schedule';
+import type { Confusions } from '../game/confusions';
+import { stageOf, type Stage } from '../game/schedule';
+import { statKey } from '../anatomy/structures';
+import type { ProgressSnapshot } from '../feedback/fields';
 import type { StatsMap } from '../game/order';
 import { BrainView } from '../viz/BrainView';
 
@@ -11,6 +15,9 @@ interface Props {
   deck: LearnDeck;
   stats: StatsMap;
   schedule: Schedule;
+  confusions: Confusions;
+  /** The player's first-try accuracy at the start and lately, for the progress line. */
+  trend: ProgressSnapshot;
   /** False while a dialog is open, so arrow keys and space stay with the dialog. */
   active: boolean;
   /** Start a game on this deck once the player feels ready. */
@@ -25,7 +32,16 @@ interface Props {
  * Layout, top to bottom: where you are in the deck (count, a progress strip, a jump list), the
  * figure, the name between the arrows, the notes as a two-column list, then the way into a game.
  */
-export function Learn({ deck, stats, schedule, active, onQuiz }: Props) {
+/** The progress strip doubles as a mastery map: each segment is coloured by its region's stage. */
+const STAGE_BAR: Record<Stage, string> = {
+  new: 'bg-line',
+  learning: 'bg-sub/50',
+  learned: 'bg-accent/50',
+  mastered: 'bg-accent',
+};
+const STAGE_ORDER: readonly Stage[] = ['mastered', 'learned', 'learning', 'new'];
+
+export function Learn({ deck, stats, schedule, confusions, trend, active, onQuiz }: Props) {
   const list = useMemo(() => learnList(deck), [deck]);
   // Names asked on two figures (the frontal lobe, laterally and medially) get the view beside them.
   const twice = useMemo(() => {
@@ -34,21 +50,18 @@ export function Learn({ deck, stats, schedule, active, onQuiz }: Props) {
     return new Set([...n].filter(([, c]) => c > 1).map(([name]) => name));
   }, [list]);
   const [index, setIndex] = useState(0);
-  const [visited, setVisited] = useState<ReadonlySet<number>>(() => new Set([0]));
   const [cover, setCover] = useState(false);
   const [shown, setShown] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const i = Math.min(index, list.length - 1);
-  const card = learnCard(list[i]!, stats, schedule, localDay(Date.now()));
+  const card = learnCard(list[i]!, stats, schedule, localDay(Date.now()), confusions);
   const s = card.structure;
   const hidden = cover && !shown;
 
-  useEffect(() => {
-    setIndex(0);
-    setVisited(new Set([0]));
-  }, [deck]);
+  useEffect(() => setIndex(0), [deck]);
   useEffect(() => setShown(false), [i, cover]);
-  useEffect(() => setVisited((v) => (v.has(i) ? v : new Set(v).add(i))), [i]);
+  const stages = useMemo(() => list.map((x) => stageOf(schedule[statKey(x)])), [list, schedule]);
+  const tally = STAGE_ORDER.map((st) => ({ st, n: stages.filter((x) => x === st).length })).filter((t) => t.n > 0);
 
   const go = (by: number) => setIndex((n) => step(Math.min(n, list.length - 1), by, list.length));
 
@@ -133,9 +146,24 @@ export function Learn({ deck, stats, schedule, active, onQuiz }: Props) {
             title={cover ? undefined : x.name}
             className="group min-w-0 flex-1 py-1.5"
           >
-            <span className={`block h-1 rounded-full transition-colors ${k === i ? 'bg-accent' : visited.has(k) ? 'bg-sub/60 group-hover:bg-sub' : 'bg-line group-hover:bg-sub/60'}`} />
+            <span className={`block rounded-full transition-all ${STAGE_BAR[stages[k]!]} ${k === i ? 'h-2 outline outline-1 outline-offset-1 outline-text/70' : 'h-1 group-hover:opacity-80'}`} />
           </button>
         ))}
+      </div>
+      <div className="mt-0.5 flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-dim">
+        <span className="flex flex-wrap items-center gap-x-3">
+          {tally.map((t) => (
+            <span key={t.st} className="inline-flex items-center gap-1.5">
+              <span className={`inline-block h-1.5 w-3 rounded-full ${STAGE_BAR[t.st]}`} aria-hidden />
+              {t.n} {t.st}
+            </span>
+          ))}
+        </span>
+        {trend.firstTryEarly !== null && trend.firstTryRecent !== null && (
+          <span title="first-try accuracy in your first 40 answers, and in your latest 40 (harder decks can pull the second number down)">
+            first try {trend.firstTryEarly}% → <span className="text-sub">{trend.firstTryRecent}%</span>
+          </span>
+        )}
       </div>
 
       <figure className="m-0 mt-3 w-full">
@@ -179,6 +207,12 @@ export function Learn({ deck, stats, schedule, active, onQuiz }: Props) {
         <Note term="review" quiet>
           {reviewLine(card.review)}
         </Note>
+        {/* Hidden while names are covered: a mix-up names a neighbour, which is a clue. */}
+        {card.mixups.length > 0 && !hidden && (
+          <Note term="mix-ups" quiet>
+            often confused with {card.mixups.map((m) => `${m.name} (${m.count}×)`).join(', ')}
+          </Note>
+        )}
       </dl>
 
       {deck !== 'all' && (

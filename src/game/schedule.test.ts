@@ -156,7 +156,7 @@ describe('what is due', () => {
   it('a due review asks at most 20 regions, as structure ids', () => {
     const s: Schedule = {};
     for (const x of DECKS.gyri.structures) s[statKey(x)] = e(1, today(0));
-    const ids = dueReviewIds(s, today(0));
+    const ids = dueReviewIds(s, today(0), {});
     expect(ids).toHaveLength(20);
     for (const id of ids) expect(findStructure(id)).toBeDefined();
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMMENT_MAX, validatePayload } from './fields';
+import { COMMENT_MAX, isImprovement, validatePayload } from './fields';
 import { IdempotencyKeys, sendFeedback } from './submit';
 
 const GOOD = {
@@ -64,7 +64,7 @@ describe('validatePayload', () => {
 
   it('dedupes improvement categories and trims the comment', () => {
     const r = validatePayload({ ...GOOD, improvements: ['bugs', 'bugs'], comment: '  hi \r\n there  ' });
-    expect(r.ok && r.record.improvements).toEqual(['bugs']);
+    expect(r.ok && 'improvements' in r.record && r.record.improvements).toEqual(['bugs']);
     expect(r.ok && r.record.comment).toBe('hi \n there');
   });
 
@@ -123,5 +123,69 @@ describe('sendFeedback', () => {
     expect(body.id).toBe(GOOD.id);
     expect(body.elapsedMs).toBeGreaterThan(1000);
     expect(seen!.init.credentials).toBe('omit');
+  });
+});
+
+const IMPROVEMENT = {
+  id: '9a1c2a9e-8b7d-4c3e-9a1b-2c3d4e5f6a7b',
+  helped: 4,
+  noticed: ['faster', 'class'],
+  scoreChange: 'up_little',
+  stage: 'mbbs1',
+  comment: 'The due list keeps me honest',
+  progress: { daysSinceStart: 12, learned: 18, mastered: 3, firstTryEarly: 52, firstTryRecent: 81, answers: 240 },
+  mode: 'review',
+  session: 14,
+  device: 'mobile',
+  source: 'automatic',
+  version: '1.0.0+5d7c437',
+  elapsedMs: 9000,
+  website: '',
+};
+
+describe('validatePayload, improvement form', () => {
+  it('accepts a full submission and keeps only known fields', () => {
+    const r = validatePayload({ ...IMPROVEMENT, rating: 5, email: 'x@y' });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(isImprovement(r.record)).toBe(true);
+    expect(r.record).toEqual({ ...IMPROVEMENT, elapsedMs: undefined, website: undefined });
+    expect(r.record).not.toHaveProperty('rating');
+    expect(r.record).not.toHaveProperty('email');
+  });
+
+  it('only "helped" and the measured progress are required', () => {
+    const r = validatePayload({ ...IMPROVEMENT, noticed: [], scoreChange: null, stage: null, comment: '' });
+    expect(r.ok).toBe(true);
+    const nulls = { daysSinceStart: null, learned: 0, mastered: 0, firstTryEarly: null, firstTryRecent: null, answers: 0 };
+    expect(validatePayload({ ...IMPROVEMENT, progress: nulls }).ok).toBe(true);
+  });
+
+  it.each([
+    ['helped 0', { helped: 0 }],
+    ['helped 6', { helped: 6 }],
+    ['helped as text', { helped: '4' }],
+    ['unknown noticed', { noticed: ['grades'] }],
+    ['noticed not a list', { noticed: 'faster' }],
+    ['unknown score change', { scoreChange: 'up' }],
+    ['unknown stage', { stage: 'phd' }],
+    ['no progress', { progress: undefined }],
+    ['progress over 100%', { progress: { ...IMPROVEMENT.progress, firstTryRecent: 101 } }],
+    ['negative learned', { progress: { ...IMPROVEMENT.progress, learned: -1 } }],
+    ['fractional days', { progress: { ...IMPROVEMENT.progress, daysSinceStart: 1.5 } }],
+    ['unknown mode', { mode: 'arcade' }],
+    ['comment too long', { comment: 'x'.repeat(COMMENT_MAX + 1) }],
+  ])('rejects %s', (_, patch) => {
+    expect(validatePayload({ ...IMPROVEMENT, ...patch }).ok).toBe(false);
+  });
+
+  it('flags spam the same way as the old form', () => {
+    expect(validatePayload({ ...IMPROVEMENT, website: 'http://x' })).toMatchObject({ ok: true, spam: true });
+    expect(validatePayload({ ...IMPROVEMENT, elapsedMs: 200 })).toMatchObject({ ok: true, spam: true });
+  });
+
+  it('the old form is still accepted from pages loaded before the change', () => {
+    const r = validatePayload(GOOD);
+    expect(r.ok && isImprovement(r.record)).toBe(false);
   });
 });

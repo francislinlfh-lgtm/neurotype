@@ -1,4 +1,4 @@
-import { MIN_FILL_MS, type DeviceType, type FeedbackPayload, type FeedbackResponse } from './fields';
+import { MIN_FILL_MS, type DeviceType, type FeedbackPayload, type FeedbackResponse, type ImprovementPayload } from './fields';
 
 export const FEEDBACK_URL = '/api/feedback';
 /** A little longer than the Worker's own wait for Apps Script, so the Worker answers first. */
@@ -54,7 +54,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Posts to the same-origin Worker. Success means the backend confirmed the row (or that it
  * already had it). Never throws.
  */
-export async function sendFeedback(payload: FeedbackPayload, openedAt: number, fetcher: typeof fetch = fetch): Promise<SendOutcome> {
+export async function sendFeedback(payload: FeedbackPayload | ImprovementPayload, openedAt: number, fetcher: typeof fetch = fetch): Promise<SendOutcome> {
   // The server drops forms filled faster than a person could; never let a fast click look like one.
   const elapsed = performance.now() - openedAt;
   if (elapsed < MIN_FILL_MS + 100) await wait(MIN_FILL_MS + 100 - elapsed);

@@ -74,6 +74,7 @@ export function Results({ config, summary, outcome, previous, onRestart, onRevie
             </div>
           ) : null}
           <div className="text-dim">{settings}</div>
+          {config.due && <div className="mt-1 text-dim">spaced review feels harder than cramming; that effort is what makes it last</div>}
         </div>
       </div>
 

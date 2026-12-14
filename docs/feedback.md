@@ -1,10 +1,12 @@
 # Feedback
 
-Players can rate Neurotype and leave a note. Each submission becomes one row in a Google Sheet
-that only you can see.
+Players say whether Neurotype is helping them learn: how much, where they noticed it, and
+whether a real anatomy test score changed. An anonymous summary of what the game measured
+goes with it, so what people say can be compared with what the game saw. Each submission
+becomes one row in a Google Sheet that only you can see.
 
 ```
-browser ──POST /api/feedback──▶ Worker (worker/feedback.ts) ──POST {secret, record}──▶ Apps Script web app ──▶ Sheet "Feedback"
+browser ──POST /api/feedback──▶ Worker (worker/feedback.ts) ──POST {secret, record}──▶ Apps Script web app ──▶ Sheet "Improvement"
          same origin, JSON            checks, per-IP limit                               lock, dedupe, append
 ```
 
@@ -16,6 +18,31 @@ browser ──POST /api/feedback──▶ Worker (worker/feedback.ts) ──POST
   file and nothing else in your Drive.
 
 ## What a row contains
+
+The current form writes to the **Improvement** sheet:
+
+| Column | Example | Notes |
+| --- | --- | --- |
+| Timestamp (UTC) | `2026-12-20T10:42:05Z` | Set by Apps Script, not the browser |
+| Feedback ID | `7c0e…` (UUID v4) | Made in the browser; also the idempotency key |
+| Helped (1-5) | `4 · a lot` | "How much has neurotype helped you learn neuroanatomy?", required |
+| Noticed | `I name structures faster, class tests, vivas or spotters` | Where they noticed a difference; blank if none picked |
+| Test Score Change | `went up a little` | Since they started: up a lot, up a little, about the same, down, no test yet, not sure; blank if skipped |
+| Study Stage | `MBBS 1st year` | Blank if skipped |
+| Written Feedback | | "What helped most, or what would help you learn more?" Up to 1,000 characters |
+| Days Since Start | `12` | Days since this browser first finished a session (or the oldest session still on record) |
+| Regions Learned | `18` | Regions at the learned or mastered stage of spaced review |
+| Regions Mastered | `3` | Regions past the 14- and 28-day review gaps |
+| First-Try Early (%) | `52` | First-try accuracy over the first 40 graded answers ever; blank under 20 |
+| First-Try Recent (%) | `81` | Over the latest 40; blank until there are 80, so the two windows don't overlap |
+| Answers Counted | `240` | Graded answers in recall, rush and reviews |
+| Game Mode … App Version | | As below |
+
+Read early vs recent accuracy with care: players move on to harder decks, so a flat or falling
+number can still mean learning. It is the same browser's own trend, not a controlled test.
+
+The earlier general form (rating, purpose, what to improve) still writes to the **Feedback**
+sheet when a page loaded before the change sends it:
 
 | Column | Example | Notes |
 | --- | --- | --- |
@@ -123,6 +150,22 @@ fixed messages only, for example `feedback: upstream sent non-JSON (HTTP 200)`, 
 web app's access isn't set to **Anyone** or the URL is wrong. Apps Script's own log is under
 **Executions** in the script editor.
 
+## Upgrading an existing setup to the improvement form
+
+The site and the script both accept the old and the new form, but the old script rejects the new
+one. Update the script **before** deploying the site:
+
+1. Open the sheet → **Extensions → Apps Script**, replace `Code.gs` with the new
+   [`apps-script/Code.gs`](../apps-script/Code.gs) and save.
+2. Run `setup` once from the function menu. It creates the **Improvement** sheet with its header
+   row; the **Feedback** sheet and its rows stay as they are.
+3. **Deploy → Manage deployments → ✎ Edit → Version: New version → Deploy** (same URL, so the
+   Worker needs no change).
+4. Then deploy the site (`npm run deploy`).
+
+If the site goes first, new submissions fail with "Feedback couldn’t be saved just now" until
+the script is updated. Nothing is lost on the player's side: the form keeps their answers.
+
 ## When the prompt appears
 
 Rules live in [`src/feedback/prompt.ts`](../src/feedback/prompt.ts) (`PROMPT_RULES`), and the
@@ -130,18 +173,21 @@ React side in [`src/feedback/useFeedbackPrompt.ts`](../src/feedback/useFeedbackP
 
 - A session counts when it reaches the results screen with at least one answered question.
   Each finished session is counted once, however many times React renders or calls back.
-- Never during play, never on the first session. The prompt can first appear on the results
-  of the **3rd** completed session, 1.2 seconds after the results show.
+- Never during play. The form asks whether the game is helping, which takes time to judge: it
+  can first appear on the results of the **6th** completed session, and only once a **week**
+  has passed since the first one, 1.2 seconds after the results show.
 - At most once per browser session (tab lifetime), and at most once every 7 days.
 - Closed without sending (Esc, **not now**, a click outside an empty form): no prompt for
-  7 days. Sent: none for 60 days. Sending from the footer counts too.
+  7 days. Sent: none for 30 days, so a player can say again a month later whether it is
+  still helping. Sending from the footer counts too.
 - The **feedback** link in the footer, and the **feedback** row in settings, are always there
   and ignore these rules.
 - If localStorage is blocked (some private modes), the prompt never appears. The manual link
   still works.
 
 State is in localStorage under `neurotype:feedback:v1`
-(`{sessions, lastPromptAt, lastDismissAt, lastSubmitAt}`) and in sessionStorage under
+(`{sessions, firstAt, lastPromptAt, lastDismissAt, lastSubmitAt}`; browsers from before `firstAt`
+existed start their week at their next session) and in sessionStorage under
 `neurotype:feedback:prompted`. Resetting progress in settings doesn't touch either.
 
 ## Reliability
