@@ -19,7 +19,9 @@ import {
   type SessionOutcome,
   type Settings,
 } from './storage/progress';
-import { ConfigBar, Footer, Header, LearnBar } from './ui/Chrome';
+import { ConfigBar, Footer, Header, LearnBar, type Panel } from './ui/Chrome';
+import { Damage } from './ui/Damage';
+import { foldLesions, type DamageResult } from './game/damage';
 import { Learn } from './ui/Learn';
 import type { LearnDeck } from './game/learn';
 import { applyTheme } from './ui/theme';
@@ -40,7 +42,6 @@ interface Finished {
   config: Config;
   summary: Summary;
   outcome: SessionOutcome;
-  previous: string[];
   /** Daily challenge: the day it was dealt for. */
   day: string | null;
 }
@@ -60,9 +61,13 @@ export function App() {
 
   const [finished, setFinished] = useState<Finished | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** Settings was opened from "about": its about section starts open. */
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [focused, setFocused] = useState(false);
-  // The learn tab: browse a deck's regions with no clock. The game underneath is paused.
-  const [learning, setLearning] = useState(false);
+  // Learn (browse a deck, no clock) and damage (symptom → region) have their own screens; the
+  // game underneath is paused. A link ending in ?damage opens damage mode straight away.
+  const [panel, setPanel] = useState<Panel | null>(() => (new URLSearchParams(window.location.search).has('damage') ? 'damage' : null));
+  const learning = panel === 'learn';
   const [learnDeck, setLearnDeck] = useState<LearnDeck>(config.deck);
   const inputRef = useRef<HTMLInputElement>(null);
   const feedback = useFeedbackPrompt(finished !== null);
@@ -79,7 +84,6 @@ export function App() {
       const p = progressRef.current;
       // Session time on the game clock (Rush doesn't count time spent reading corrections).
       const summary = summarize(s.config, s.records, clockMs(s, performance.now()), { maxCombo: s.maxCombo });
-      const previous = s.config.review ? [] : p.recent.filter((r) => bestKey(r.config) === bestKey(s.config)).map((r) => r.label);
       const at = Date.now();
       const outcome = recordSession(p, s.config, summary, s.records, at);
       let next = outcome.progress;
@@ -88,7 +92,7 @@ export function App() {
         next = withDaily(next, { day: s.day, deck: s.config.deck, at, complete: true, summary, comparison: { previousBest, isNewBest, previousComboBest, isNewComboBest } });
       }
       commit(next);
-      setFinished({ config: s.config, summary, outcome, previous, day: s.day });
+      setFinished({ config: s.config, summary, outcome, day: s.day });
       // Counted once per finished state; the feedback form may open over these results.
       const answered = s.records.filter((r) => r.outcome !== 'unfinished').length;
       sessionFinished(s, answered > 0, feedbackMode(s.config));
@@ -133,24 +137,38 @@ export function App() {
   const startDue = useCallback(() => {
     if (!dueIds.length) return;
     const deck = deckOf(dueIds[0]!) ?? progressRef.current.config.deck;
-    setLearning(false);
+    setPanel(null);
     doRestart({ mode: 'recall', deck, length: 'count10', daily: false, review: dueIds, due: true });
   }, [dueIds, doRestart]);
 
   const changeConfig = useCallback(
     (next: Config) => {
-      setLearning(false);
+      setPanel(null);
       commit({ ...progressRef.current, config: next });
       doRestart(next);
     },
     [commit, doRestart],
   );
 
-  const openLearn = useCallback(() => {
-    dispatch({ type: 'pause', now: performance.now() });
-    if (!learning) setLearnDeck(progressRef.current.config.deck);
-    setLearning(true);
-  }, [dispatch, learning]);
+  const openPanel = useCallback(
+    (p: Panel) => {
+      dispatch({ type: 'pause', now: performance.now() });
+      if (p === 'learn' && panel !== 'learn') setLearnDeck(progressRef.current.config.deck);
+      setPanel(p);
+    },
+    [dispatch, panel],
+  );
+
+  const damageStart = useCallback(() => trackStart(performance.now(), 'damage'), []);
+  const damageResult = useCallback((r: DamageResult) => commit({ ...progressRef.current, lesions: foldLesions(progressRef.current.lesions, [r], Date.now()) }), [commit]);
+  const damageFinish = useCallback(
+    (token: object, answered: number) => {
+      // Counts as a finished session; the feedback form only opens over a game's own results.
+      sessionFinished(token, answered > 0, 'recall');
+      trackFinish(token, 'damage', answered);
+    },
+    [sessionFinished],
+  );
 
   // "ready?" on the learn tab: play the deck just studied.
   const quizFromLearn = useCallback(
@@ -161,17 +179,23 @@ export function App() {
     [learnDeck, changeConfig],
   );
 
-  const openSettings = useCallback(() => {
-    dispatch({ type: 'pause', now: performance.now() });
-    setSettingsOpen(true);
-  }, [dispatch]);
+  const openDialog = useCallback(
+    (about: boolean) => {
+      dispatch({ type: 'pause', now: performance.now() });
+      setAboutOpen(about);
+      setSettingsOpen(true);
+    },
+    [dispatch],
+  );
+  const openSettings = useCallback(() => openDialog(false), [openDialog]);
+  const openAbout = useCallback(() => openDialog(true), [openDialog]);
 
   const closeSettings = useCallback(() => {
     setSettingsOpen(false);
     focusInput();
   }, [focusInput]);
 
-  // Feedback can be opened any time: from the footer or settings. A game in progress pauses.
+  // Feedback can be opened any time from the footer. A game in progress pauses.
   const { openManual, close: closeFeedbackDialog } = feedback;
   const finishedRef = useRef(finished);
   finishedRef.current = finished;
@@ -248,7 +272,7 @@ export function App() {
   const feedbackOpen = feedback.dialog !== null;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (settingsOpen || finished || feedbackOpen || learning) return;
+      if (settingsOpen || finished || feedbackOpen || panel) return;
       if (e.key === 'Escape') {
         if (state.status === 'running') dispatch({ type: 'pause', now: performance.now() });
         else if (state.status === 'paused') {
@@ -268,26 +292,26 @@ export function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [settingsOpen, finished, feedbackOpen, learning, state.status, dispatch]);
+  }, [settingsOpen, finished, feedbackOpen, panel, state.status, dispatch]);
 
   // While typing, chrome fades out of the way (hover or focus brings it back); paused shows it.
-  const quiet = !finished && !learning && state.status === 'running';
+  const quiet = !finished && !panel && state.status === 'running';
 
   // Today's daily on this deck was already played (or started) here: show that run, not a new one.
   const played: DailyEntry | null = !finished && daily && state.status === 'ready' ? (progress.daily[dailyKey(state.day!, state.config.deck)] ?? null) : null;
 
   let body;
   if (learning) {
-    body = <Learn deck={learnDeck} stats={progress.stats} schedule={progress.schedule} confusions={progress.confusions} trend={progressSnapshot(progress, Date.now())} active={!settingsOpen && !feedbackOpen} onQuiz={quizFromLearn} />;
+    body = <Learn deck={learnDeck} schedule={progress.schedule} confusions={progress.confusions} active={!settingsOpen && !feedbackOpen} onQuiz={quizFromLearn} />;
+  } else if (panel === 'damage') {
+    body = <Damage stats={progress.lesions} active={!settingsOpen && !feedbackOpen} onStart={damageStart} onResult={damageResult} onFinish={damageFinish} />;
   } else if (finished) {
     const s = finished.summary;
     body =
       s.mode === 'rush' ? (
         <RushResults
-          deck={finished.config.deck}
           summary={s}
           outcome={finished.outcome}
-          previous={finished.previous}
           onRestart={() => doRestart()}
           onReview={(ids) => startReview(finished.config, ids)}
           daily={finished.day ? dailyInfo(finished.day, finished.config.deck, s, true) : undefined}
@@ -297,20 +321,16 @@ export function App() {
           config={finished.config}
           summary={s}
           outcome={finished.outcome}
-          previous={finished.previous}
           onRestart={() => doRestart()}
           onReview={(ids) => startReview(finished.config, ids)}
         />
       );
   } else if (played) {
-    const key = bestKey(state.config);
     body = (
       <RushResults
         key={dailyKey(played.day, played.deck)}
-        deck={played.deck}
         summary={played.summary}
         outcome={played.comparison}
-        previous={progress.recent.filter((r) => bestKey(r.config) === key && r.at !== played.at).map((r) => r.label)}
         onRestart={() => doRestart()}
         onReview={(ids) => startReview(state.config, ids)}
         daily={dailyInfo(played.day, played.deck, played.summary, played.complete)}
@@ -327,6 +347,7 @@ export function App() {
         onFocusChange={setFocused}
         onRestart={() => doRestart()}
         best={progress.bests[bestKey(config)]?.label ?? null}
+        newcomer={progress.recent.length === 0}
         rushAdvice={config.mode === 'rush' ? rushAdvice(progress.stats, config.deck) : null}
         keyboard={progress.settings.keyboard}
         regionFunctions={progress.settings.regionFunctions}
@@ -336,15 +357,16 @@ export function App() {
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[72rem] flex-col px-4 py-5 sm:px-8 sm:py-7 short:py-3">
-      <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} learning={learning} onLearn={openLearn} />
+      <Header config={config} onConfig={changeConfig} onSettings={openSettings} quiet={quiet} panel={panel} onPanel={openPanel} />
+      {/* Damage mode has no deck or length to choose. */}
       <div className="mt-6 short:mt-2">
-        {learning ? <LearnBar deck={learnDeck} onDeck={setLearnDeck} /> : <ConfigBar config={finished?.config.due || state.config.due ? { ...config, due: true } : config} onConfig={changeConfig} quiet={quiet} due={dueIds.length} onDue={startDue} streak={currentStreak(progress.streak, today)} />}
+        {learning ? <LearnBar deck={learnDeck} onDeck={setLearnDeck} /> : panel === 'damage' ? null : <ConfigBar config={finished?.config.due || state.config.due ? { ...config, due: true } : config} onConfig={changeConfig} quiet={quiet} due={dueIds.length} onDue={startDue} streak={currentStreak(progress.streak, today)} />}
       </div>
 
       <main className="flex flex-1 flex-col items-center justify-center py-8 short:py-2">{body}</main>
 
-      <Footer onSources={openSettings} onFeedback={openFeedback} quiet={quiet} mode={finished ? finished.config.mode : state.config.mode} learning={learning} />
-      <SettingsDialog open={settingsOpen} settings={progress.settings} progress={progress} onChange={changeSettings} onReset={resetProgress} onImport={importProgress} onFeedback={openFeedback} onClose={closeSettings} />
+      <Footer onAbout={openAbout} onFeedback={openFeedback} quiet={quiet} keys={!panel && !finished && !played} />
+      <SettingsDialog open={settingsOpen} about={aboutOpen} settings={progress.settings} progress={progress} onChange={changeSettings} onReset={resetProgress} onImport={importProgress} onClose={closeSettings} />
       <FeedbackDialog
         open={feedback.dialog !== null}
         source={feedback.dialog?.source ?? 'manual'}

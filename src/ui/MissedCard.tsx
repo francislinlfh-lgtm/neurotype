@@ -20,10 +20,7 @@ export function MissedCard({ region, detail }: { region: RegionResult; detail: s
         <BrainView view={s.view} highlight={s.parcels} guess={guess} label={`${VIEWS[s.view].caption}; ${s.name}`} className="h-full w-full" />
       </div>
       <div className="mt-1.5 text-sm text-text">{s.name}</div>
-      <div className="text-xs text-sub">
-        {detail}
-        {guess && guess.length > 0 && <span className="text-error/80"> · in red</span>}
-      </div>
+      {detail && <div className={`text-xs ${guess?.length ? 'text-error/80' : 'text-sub'}`}>{detail}</div>}
       {where && <div className="mt-1 text-xs leading-snug text-dim">{where}</div>}
     </li>
   );

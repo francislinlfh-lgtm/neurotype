@@ -19,17 +19,17 @@ describe('learn tab', () => {
 
   it('every card has a location and a function line', () => {
     for (const s of learnList('all')) {
-      const c = learnCard(s, {});
+      const c = learnCard(s);
       expect(c.where, s.id).toBeTruthy();
       expect(c.does, s.id).toBeTruthy();
-      expect(c.record).toBeNull();
     }
   });
 
-  it('shows the player’s own record once they have one', () => {
-    const s = DECKS.lobes.structures[0]!;
-    const c = learnCard(s, { [statKey(s)]: { seen: 4, firstTry: 2, correct: 3, skipped: 1, wrong: 2, correctMs: 0, lastSeen: 0 } });
-    expect(c.record).toEqual({ seen: 4, correct: 3 });
+  it('lists what the player mixes a region up with, most often first', () => {
+    const [a, b, c] = DECKS.gyri.structures;
+    expect(learnCard(a!).mixups).toEqual([]);
+    const mixed = { [statKey(a!)]: { [statKey(b!)]: 1, [statKey(c!)]: 3 } };
+    expect(learnCard(a!, mixed).mixups.map((m) => m.name)).toEqual([c!.name, b!.name]);
   });
 
   it('browsing wraps at both ends', () => {

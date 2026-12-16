@@ -88,15 +88,17 @@ describe('answers are unambiguous', () => {
   });
 
   it('a correct answer for one structure is never within typo tolerance of another', () => {
-    const answers = CATALOG.flatMap((s) => acceptedAnswers(s).map((a) => ({ a, name: s.name })));
+    const answers = CATALOG.flatMap((s) => acceptedAnswers(s).map((a) => ({ a, name: s.name, tolerance: typoTolerance(a, s.name, CATALOG) })));
+    // Collected and asserted once: an assertion for every pair takes seconds on its own.
+    const clashes: string[] = [];
     for (const x of answers)
-      for (const y of answers) {
-        if (x.name === y.name) continue;
-        expect(editDistance(x.a, y.a) > typoTolerance(y.a, y.name, CATALOG), `"${x.a}" vs "${y.a}"`).toBe(true);
-      }
+      for (const y of answers) if (x.name !== y.name && editDistance(x.a, y.a) <= y.tolerance) clashes.push(`"${x.a}" vs "${y.a}"`);
+    expect(answers.length).toBeGreaterThan(CATALOG.length);
+    expect(clashes).toEqual([]);
   });
 
   it('typing any structure’s answer never counts as identifying a different one', () => {
+    const wrong: string[] = [];
     for (const target of CATALOG)
       for (const other of CATALOG) {
         if (other.name === target.name) continue;
@@ -104,8 +106,9 @@ describe('answers are unambiguous', () => {
           const kind = judge(a, target, CATALOG).kind;
           // Only a hint the target explicitly lists (e.g. "cingulum" for its parahippocampal part) may soften this.
           const listed = target.related?.some((r) => normalize(r.answer) === a) ?? false;
-          expect(kind, `"${a}" for ${target.name}`).toBe(listed ? 'related' : 'wrong');
+          if (kind !== (listed ? 'related' : 'wrong')) wrong.push(`"${a}" for ${target.name}: ${kind}`);
         }
       }
+    expect(wrong).toEqual([]);
   });
 });

@@ -1,8 +1,8 @@
 import { memo, useMemo } from 'react';
 import { VIEWS, type ViewId } from '../anatomy/views';
-import { coverage, leftSide } from './geometry';
+import { coverage, leftSide, pathArea } from './geometry';
 
-export type HighlightTone = 'target' | 'revealed' | 'missed';
+export type HighlightTone = 'target' | 'revealed' | 'missed' | 'damaged';
 
 interface Props {
   view: ViewId;
@@ -15,6 +15,8 @@ interface Props {
   className?: string;
   /** Rush: near-instant transitions between regions. */
   fast?: boolean;
+  /** Makes the parcels tappable: called with the atlas id of the one that was hit. */
+  onPick?: (parcel: string) => void;
   /** Accessible description. Must never contain the answer in Recall. */
   label: string;
 }
@@ -26,13 +28,15 @@ const SMALL = 0.018;
  * Draws one atlas panel. Geometry comes straight from the generated atlas module; this
  * component only decides which parcels are lit.
  */
-function BrainViewImpl({ view, highlight, tone = 'target', guess, marks, className, fast, label }: Props) {
+function BrainViewImpl({ view, highlight, tone = 'target', guess, marks, className, fast, onPick, label }: Props) {
   const meta = VIEWS[view];
   const { atlas } = meta;
   const lit = new Set(highlight);
   const wrong = new Set((guess ?? []).filter((id) => !lit.has(id)));
   const [x, y, w, h] = atlas.viewBox;
   const small = useMemo(() => highlight.length > 0 && coverage(view, highlight) < SMALL, [view, highlight]);
+  // Tap targets, biggest first, so a small parcel (and the margin around it) wins over its neighbour.
+  const targets = useMemo(() => (onPick ? Object.entries(atlas.parcels).sort(([, a], [, b]) => pathArea(b) - pathArea(a)) : []), [onPick !== undefined, atlas]);
   // Halo width and letter size in atlas units, so they look the same on every panel.
   const unit = Math.max(w, h) / 100;
 
@@ -56,6 +60,9 @@ function BrainViewImpl({ view, highlight, tone = 'target', guess, marks, classNa
         highlight.map((id) =>
           atlas.parcels[id] ? <path key={`h${id}`} d={atlas.parcels[id]} className="halo" data-tone={tone} style={{ strokeWidth: unit * 2.2 }} /> : null,
         )}
+      {targets.map(([id, d]) => (
+        <path key={`t${id}`} d={d} className="tap" style={{ strokeWidth: unit * 2.6 }} onClick={() => onPick?.(id)} />
+      ))}
       {marks && <Marks view={view} unit={unit} />}
     </svg>
   );

@@ -82,7 +82,8 @@ export function TypingLine({ state, dispatch, inputRef, focused, onFocusChange }
 
       {!focused && !inactive && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center text-sm text-sub">
-          click or press any key to focus
+          <span className="[@media(pointer:coarse)]:hidden">click or press any key</span>
+          <span className="hidden [@media(pointer:coarse)]:inline">tap here to type</span>
         </div>
       )}
     </div>

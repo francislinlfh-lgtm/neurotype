@@ -88,15 +88,18 @@ export function resetTrafficSource(): void {
   tabSource = null;
 }
 
+/** Damage mode has no Config: always ten untimed cards from every deck. */
+export type Played = Config | 'damage';
+
 /** Builds an event from the session's config. `finishedBefore` is null when storage is blocked. */
-export function buildEvent(type: EventType, config: Config, finishedBefore: number | null, answered: number, source: TrafficSource, device = deviceType()): PlayEvent {
-  const mode = feedbackMode(config);
+export function buildEvent(type: EventType, config: Played, finishedBefore: number | null, answered: number, source: TrafficSource, device = deviceType()): PlayEvent {
+  const damage = config === 'damage';
   return {
     type,
-    mode,
-    deck: config.deck,
+    mode: damage ? 'damage' : feedbackMode(config),
+    deck: damage ? 'mixed' : config.deck,
     // Rush (and so the daily) is always 60 seconds, whatever length is selected.
-    length: config.mode === 'rush' ? 'time60' : config.length,
+    length: damage ? 'count10' : config.mode === 'rush' ? 'time60' : config.length,
     device,
     source,
     played: playedBucket(finishedBefore),
@@ -130,7 +133,7 @@ function finishedSoFar(): number | null {
 let lastStart: number | null = null;
 
 /** Call when a game starts running. `startedAt` identifies the run, so pause/resume and re-renders send nothing more. */
-export function trackStart(startedAt: number, config: Config): void {
+export function trackStart(startedAt: number, config: Played): void {
   if (lastStart === startedAt) return;
   lastStart = startedAt;
   if (!enabled()) return;
@@ -143,7 +146,7 @@ const finished = new WeakSet<object>();
  * Call when a game reaches its results, after the feedback counter has counted it. Sends once
  * per finished state, and only when at least one question was answered.
  */
-export function trackFinish(token: object, config: Config, answered: number): void {
+export function trackFinish(token: object, config: Played, answered: number): void {
   if (finished.has(token)) return;
   finished.add(token);
   if (answered < 1 || !enabled()) return;

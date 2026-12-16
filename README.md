@@ -3,13 +3,15 @@
 A keyboard-first neuroanatomy game. One brain structure is highlighted; type its name.
 
 - **learn**: no clock and no typing. Browse a deck (or every deck at once) region by region:
-  its name, where to find it and what it does, plus your own recall record for it. Turn on
-  *cover names* to use the deck as flashcards (space reveals the name). The "ready?" buttons
-  start practice or recall on the deck you just studied.
+  its name, where to find it and what it does. Turn on *cover names* to use the deck as
+  flashcards (space reveals the name). The buttons at the bottom start practice or recall on
+  the deck you just studied.
 - **practice**: the name is shown in faint text and you type over it, with per-letter feedback.
   Measures typing speed (wpm), character accuracy and completed terms.
 - **recall**: no name is shown. Identify the structure from memory. Measures identification
-  accuracy, response time, attempts, and how each region went.
+  accuracy, how many you named on the first try, and which regions you missed.
+- **damage**: a symptom is described ("can't repeat a sentence back"). Name or tap the region whose
+  damage causes it. Ten cards a round, no clock, two tries. See [Damage](#damage).
 - **rush**: a 60-second continuous run. Name as many highlighted structures as you can.
   Correct answers move to the next region instantly, and consecutive correct answers build a
   combo that multiplies points. See [Rush](#rush).
@@ -48,15 +50,14 @@ gets a warning. The theme is saved in the browser and painted before the app loa
 | any letter | brings focus back to the answer field |
 
 Everything is reachable with Tab, and nothing needs a mouse. On touch screens, skip and restart
-are buttons.
+are buttons. In damage mode, `enter` submits and moves on, `shift` + `enter` shows the answer.
 
 ## While you type
 
-An on-screen keyboard sits under the game, with keys tinted by the finger that strikes them. It
-lights up as you press keys. In practice it also pulses on the next key, and asks for backspace
-after a wrong letter. Recall and rush never point at a key, because that would give away the
-answer, so there the keyboard is drawn smaller to give the figure more room. It's hidden on
-touch screens and in windows under 700px tall.
+In practice, an on-screen keyboard sits under the game, with keys tinted by the finger that
+strikes them. It lights up as you press keys, pulses on the next key, and asks for backspace
+after a wrong letter. The other modes don't show it: pointing at a key would give away the
+answer. It's hidden on touch screens and in windows under 700px tall.
 
 Notes under the answer say how to find the region (relative to landmarks drawn in that view)
 and what it does:
@@ -70,7 +71,7 @@ and what it does:
   and stay quiet if that line would name the question on screen.
 
 A region answered only after a wrong name or a letter hint comes back a few questions later,
-marked **again · missed earlier**, so you can check it sticks without help.
+marked **again**, so you can check it sticks without help.
 
 Figures carry orientation letters beside them: A/P on every lateral, medial, sagittal and axial
 view, and L/R on coronal and axial sections (worked out from the atlas's own left and right
@@ -113,7 +114,8 @@ there and in the `routes` in `wrangler.jsonc`.
 
 `SITE_ANALYTICS_TOKEN` in the same file adds Cloudflare Web Analytics to production builds:
 page views, referrers and load times, with no cookies and nothing stored in the browser. The
-settings panel says so. The numbers are in the Cloudflare dashboard under Analytics & Logs →
+*about, privacy and sources* section says so (the footer's **about** link, or the end of
+settings). The numbers are in the Cloudflare dashboard under Analytics & Logs →
 Web Analytics. Remove the line to build without it; `npm run dev` never includes it. For a one-off build elsewhere, set it on the command line instead:
 
 ```bash
@@ -131,7 +133,7 @@ What ships besides the app:
 
 - `licenses/`: the three ggseg MIT licenses, the FreeSurfer Software License terms the atlases
   require (with the preface that license prescribes), and `third-party.txt` with the full
-  license of every bundled package. All are linked from the in-app sources panel. See
+  license of every bundled package. All are linked from *about, privacy and sources* in the app. See
   [ATTRIBUTION.md](ATTRIBUTION.md).
 - `og.png`: the 1200×630 preview image. To regenerate it, run `npm run dev`, open `/og.html`
   in a 1200×630 window, and save a screenshot over `public/og.png`. That page is dev-only, like
@@ -205,8 +207,6 @@ Known limits, stated plainly:
   for functional names are not counted as errors.
 - identified = structures named correctly. *first try* = named correctly with no wrong answer
   or hint first.
-- avg correct time = mean time from the question appearing to the correct answer. Paused time
-  is excluded.
 - A misspelling is accepted when it is within 1 edit (2 for names of 13+ characters) of the
   target and strictly closer to the target than to any other structure. The allowance is also
   capped below the distance to the nearest other name: "forceps major" and "forceps minor" are
@@ -231,18 +231,17 @@ comes twice in a row. You can turn this off in settings. The daily challenge nev
 | combo | ×1 for 1–4 in a row, ×2 from the 5th, ×3 from the 10th, ×4 from the 20th. A thin bar under the combo fills toward the next multiplier. Reaching a new multiplier (and every 10 after 20) shows the multiplier large beside the figure, pops the combo, and gets a taller bar in the trail. |
 | wrong structure named | A miss. The combo resets, the answer is shown for 1.5 s with the run's clock stopped (Enter can't skip this, and reading the correction costs no run time), and the region comes back four questions later. The first correct answer for it after that is worth 50 instead of 100. |
 | skip (`shift` + `enter`) | Same as a miss: no free skips to protect a combo. |
-| text that names no structure | A typing slip. The text stays so you can fix it, with no penalty and no combo loss. Slips are reported separately in the results. |
+| text that names no structure | A typing slip. The text stays so you can fix it, with no penalty and no combo loss. |
 | functional name ("primary motor cortex") | A hint, as in Recall. No penalty. |
 | pause (`esc`, or switching tabs) | The clock stops. On resume, a different region comes up and the combo resets, so pausing can't be used to think. |
 
-The HUD shows the countdown, accuracy, combo with its multiplier, and score. Under the figure,
+The HUD shows the countdown, combo with its multiplier, and score. Under the figure,
 a row of short bars marks the run so far: accent for identified, red for missed, grey for
 skipped. Each answer adds one on the right.
 
-The results screen compares the run with your personal best for that deck (score and longest
-combo, both stored locally) and shows how far off you were. It lists earlier scores and shows
-each missed region as a small figure with what you typed and how to find it. When anything was
-missed, **review mistakes** is focused so Enter starts a review (see below); otherwise it's
+The results screen shows the score beside your personal best for that deck (stored locally), then
+regions identified, accuracy and best combo. Each missed region follows as a small figure with
+what you typed and how to find it. When anything was missed, **review mistakes** is focused so Enter starts a review (see below); otherwise it's
 **play again**.
 
 Before a free run on a deck that isn't known yet (less than 80% of it played, or a first-try rate
@@ -276,17 +275,13 @@ ladder of review gaps: 1, 3, 7, 14, 28 and 56 days (`src/game/schedule.ts`).
   first keystroke is used so that typing speed on a phone doesn't count.
 - **Mix-ups:** every "shown A, named B" is counted (`src/game/confusions.ts`). A due review adds
   up to four regions that are mixed up with the due ones, so confusable pairs come up together,
-  and the learn tab lists a region's mix-ups ("often confused with postcentral gyrus (3×)").
-- **The learn tab** shows each region's stage and when it is next due. Its progress strip is a
-  mastery map: each segment is coloured by stage (new, learning, learned, mastered), with the
-  counts underneath, and the player's first-try accuracy over their first 40 answers against
-  their latest 40 once there are 80 ("first try 45% → 80%").
+  and the learn tab lists the names a region gets mixed up with.
+- **The learn tab's** progress strip is a mastery map: each segment is coloured by stage (new,
+  learning, learned, mastered), and its tooltip names the region and stage.
 - **Streak:** days in a row on which the player cleared what was due (or played when nothing
   was), or finished the daily, shown from two days in the session bar
   (`src/game/streak.ts`). Up to two missed days are bridged automatically, one bridge is earned
   back every 7 days, and a lost streak quietly starts again: no "you broke your streak" message.
-- **After a due review**, the results say why it felt hard: spaced review is harder than
-  cramming, and that effort is what makes it last.
 - **Existing players:** a progress record from before spaced review gets a schedule from its
   stats: every region already named correctly on the first try is treated as learned on the day
   it was last seen.
@@ -320,9 +315,21 @@ recent scores. Restarting, or picking a mode or deck, goes back to your usual se
 
 **Speed is not knowledge.** Points come only from correct identifications and the streak.
 There is no time bonus, so a long name like "superior parietal lobule" earns the same as
-"cuneus". The fixed 60 seconds rewards fluent recall, but accuracy, misses and typing slips are
-reported separately from the score. Shorter accepted forms ("superior parietal") work as in
+"cuneus". The fixed 60 seconds rewards fluent recall, but accuracy and misses are reported
+separately from the score. Shorter accepted forms ("superior parietal") work as in
 Recall.
+
+## Damage
+
+Each card gives one symptom and which side is damaged, over an unlit figure. The answer can be
+typed (functional names such as "Broca's area", "V1" or "frontal eye field" count) or tapped. A wrong
+region is compared with the right one: "not the angular gyrus: that would give Gerstmann
+syndrome". The answer lights up red with the syndrome's name, one line on why, and a link to a
+source. Missed cards come back once in the same round and first in the next one.
+
+It keeps its own record and never changes a region's recall stats or review schedule. The cards,
+their sources and what was left out are in [docs/damage.md](docs/damage.md). `?damage` at the end
+of the address opens the mode directly.
 
 ## Daily challenge
 
@@ -358,8 +365,7 @@ replay. No server is involved, so nothing stops that, and the shared text is sel
 
 ## Feedback
 
-A **feedback** link in the footer, and a row in settings, open a short form about whether
-Neurotype is helping: how much (1–5, required), where the player noticed a difference, whether
+A **feedback** link in the footer opens a short form about whether Neurotype is helping: how much (1–5, required), where the player noticed a difference, whether
 an anatomy test score changed since they started, their study stage, and an optional note. An
 anonymous summary of what the game measured goes with it (days since starting, regions
 learned, first-try accuracy at the start and lately). After six completed sessions and a week
@@ -386,7 +392,8 @@ and limits are in [docs/analytics.md](docs/analytics.md).
 src/
   anatomy/   atlas.generated.ts (DK + aseg geometry), atlas-extra.generated.ts (Destrieux + TRACULA),
              views.ts (panels), structures.ts (names, aliases, parcels, decks),
-             functions.ts (what each region does), landmarks.ts (how to find it)
+             functions.ts (what each region does), landmarks.ts (how to find it),
+             lesions.ts (damage mode's cards and their sources)
   viz/       BrainView.tsx — draws a panel, lights parcels, marks orientation
              geometry.ts — rough path areas (for the small-highlight ring) and left/right sides
   game/      machine.ts (session state machine), answer.ts (judging), order.ts (adaptive ordering),
@@ -395,6 +402,7 @@ src/
              confusions.ts (mix-ups), streak.ts (the forgiving streak),
              facts.ts (the notes under the answer, without spoilers; where a wrong name points),
              learn.ts (the learn tab's lists and cards),
+             damage.ts (damage mode: judging, taps, dealing, the round),
              useGame.ts (dealing, clocks, reveal timer, auto-pause)
   input/     TypingLine.tsx — the single input; practice letter rendering
              Keyboard.tsx + keyLayout.ts — the on-screen keyboard and its next-key logic
@@ -405,7 +413,7 @@ src/
   analytics/ events.ts (play-count fields, validation shared with the Worker),
              track.ts (when to send, traffic source)
   ui/        header, config bar, stage, feedback, results, missed-region cards, settings,
-             Learn.tsx (the learn tab), theme.ts (color themes, contrast checks),
+             Learn.tsx (the learn tab), Damage.tsx (damage mode), theme.ts (color themes, contrast checks),
              FeedbackDialog.tsx (the player feedback form)
   ui/rush/   RushHud (live readout), RushTrail (sequence bars), RushResults
 worker/      index.ts (routes /api/*), feedback.ts (checks a submission, forwards it to Apps Script),

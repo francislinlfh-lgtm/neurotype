@@ -29,8 +29,8 @@ ignored and never affects the game.
 | column | field | values |
 | --- | --- | --- |
 | blob1 | type | `start`, `finish` |
-| blob2 | mode | `practice`, `recall`, `rush`, `daily`, `review` |
-| blob3 | deck | `lobes`, `gyri`, `sulci`, `deep`, `tracts` |
+| blob2 | mode | `practice`, `recall`, `rush`, `daily`, `review`, `damage` |
+| blob3 | deck | `lobes`, `gyri`, `sulci`, `deep`, `tracts`, or `mixed` for damage mode |
 | blob4 | length | `time60`, `count10` (Rush and the daily always `time60`) |
 | blob5 | device | `mobile`, `tablet`, `desktop`, from pointer type and screen size, as in feedback |
 | blob6 | source | `instagram`, `facebook`, `tiktok`, `youtube`, `reddit`, `hackernews`, `producthunt`, `google`, `search` (other search engines), `direct`, `other` |

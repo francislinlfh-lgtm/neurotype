@@ -9,8 +9,9 @@
  */
 
 export const EVENT_TYPES = ['start', 'finish'] as const;
-export const EVENT_MODES = ['practice', 'recall', 'rush', 'daily', 'review'] as const;
-export const EVENT_DECKS = ['lobes', 'gyri', 'sulci', 'deep', 'tracts'] as const;
+export const EVENT_MODES = ['practice', 'recall', 'rush', 'daily', 'review', 'damage'] as const;
+/** `mixed`: damage mode, whose cards come from every deck. */
+export const EVENT_DECKS = ['lobes', 'gyri', 'sulci', 'deep', 'tracts', 'mixed'] as const;
 export const EVENT_LENGTHS = ['time60', 'count10'] as const;
 export const EVENT_DEVICES = ['mobile', 'tablet', 'desktop'] as const;
 /**

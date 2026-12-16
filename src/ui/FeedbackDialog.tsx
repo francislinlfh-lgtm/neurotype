@@ -158,7 +158,6 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, snapshot, on
         {status.kind === 'done' ? (
           <div className="py-10 text-center" role="status">
             <p className="m-0 text-accent">Thanks, that’s saved.</p>
-            <p className="m-0 mt-2 text-sm text-sub">It goes straight to the person who builds Neurotype.</p>
           </div>
         ) : (
           <form
@@ -243,8 +242,9 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, snapshot, on
                 className="block w-full resize-y rounded border border-line/60 bg-bg px-3 py-2 text-sm leading-relaxed text-text outline-none placeholder:text-dim focus:border-sub disabled:opacity-60"
                 placeholder="Optional"
               />
+              {/* Only worth showing once the limit is in sight. */}
               <div id={ids.count} className={`mt-1 text-right text-xs tabular-nums ${count >= COMMENT_MAX ? 'text-error' : 'text-dim'}`}>
-                {count} / {COMMENT_MAX}
+                {count > COMMENT_MAX * 0.8 && `${count} / ${COMMENT_MAX}`}
               </div>
             </div>
 
@@ -263,7 +263,7 @@ export function FeedbackDialog({ open, source, mode, sessionNumber, snapshot, on
 
             <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
               <p className="m-0 text-xs leading-snug text-dim">
-                Anonymous: no name, email or IP is stored. Your answers go with a summary of what the game measured: days since you started, regions learned, and first-try accuracy at the start and lately.
+                Anonymous: no name, email or IP. Sent with your days played, regions learned and first-try accuracy.
               </p>
               <div className="flex shrink-0 items-center justify-end gap-2">
                 <button type="button" onClick={close} className="rounded px-3 py-2 text-sm text-sub transition-colors hover:text-text">

@@ -2,6 +2,7 @@ import { DECKS, findStructure, statKey, type DeckId } from '../anatomy/structure
 import type { StatsMap, StructureStats } from '../game/order';
 import { bestScore, type RushSummary, type Summary } from '../game/scoring';
 import { foldConfusions, isConfusions, type Confusions } from '../game/confusions';
+import { parseLesionStats, type LesionStats } from '../game/damage';
 import { EMPTY_STREAK, foldStreak, isStreak, type Streak } from '../game/streak';
 import { dayOfDate, dueKeys, gradeOf, localDay, isReviewState, scheduleSession, seedSchedule, type Schedule } from '../game/schedule';
 import type { Config, QuestionRecord } from '../game/types';
@@ -56,6 +57,8 @@ export interface Progress {
   confusions: Confusions;
   /** Days in a row with due reviews cleared or the daily done (see game/streak.ts). */
   streak: Streak;
+  /** Damage mode's own record, by card id. Separate from stats and the review schedule. */
+  lesions: LesionStats;
 }
 
 /**
@@ -105,7 +108,7 @@ export interface DailyEntry {
 export const DEFAULT_CONFIG: Config = { mode: 'practice', deck: 'lobes', length: 'count10' };
 
 export function emptyProgress(): Progress {
-  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true, examDate: null, ...DEFAULT_THEME }, stats: {}, bests: {}, combos: {}, recent: [], daily: {}, schedule: {}, startedAt: null, trend: { early: '', recent: '', answers: 0 }, confusions: {}, streak: EMPTY_STREAK };
+  return { v: 1, config: DEFAULT_CONFIG, settings: { adaptive: true, keyboard: true, regionFunctions: true, examDate: null, ...DEFAULT_THEME }, stats: {}, bests: {}, combos: {}, recent: [], daily: {}, schedule: {}, startedAt: null, trend: { early: '', recent: '', answers: 0 }, confusions: {}, streak: EMPTY_STREAK, lesions: {} };
 }
 
 function isConfig(c: unknown): c is Config {
@@ -189,6 +192,7 @@ export function parseProgress(raw: string): Progress | null {
           : base.trend,
       confusions: isConfusions(p.confusions) ? p.confusions : {},
       streak: isStreak(p.streak) ? p.streak : EMPTY_STREAK,
+      lesions: parseLesionStats(p.lesions),
     };
   } catch {
     return null;

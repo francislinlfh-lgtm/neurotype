@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
 import { dayNumber } from '../game/daily';
-import { RUSH_READY, type RushAdvice } from '../game/readiness';
+import type { RushAdvice } from '../game/readiness';
 import { namedGuess } from '../game/facts';
 import { currentStructure, letterPattern, type State } from '../game/machine';
 
 /** One quiet line under the input. Fixed height so nothing below it jumps. */
-export function Feedback({ state, best = null, rushAdvice = null }: { state: State; best?: string | null; rushAdvice?: RushAdvice | null }) {
+export function Feedback({ state, best = null, newcomer = false, rushAdvice = null }: { state: State; best?: string | null; newcomer?: boolean; rushAdvice?: RushAdvice | null }) {
   const fb = state.feedback;
   const rush = state.config.mode === 'rush';
   let content: ReactNode = null;
@@ -22,7 +22,7 @@ export function Feedback({ state, best = null, rushAdvice = null }: { state: Sta
       </span>
     );
   } else if (state.phase === 'revealed') {
-    content = <span className="text-sub">answer shown · enter to continue</span>;
+    content = <span className="text-sub">enter to continue</span>;
   } else if (fb?.kind === 'wrong') {
     const guess = namedGuess(state);
     const why = !fb.namedOther
@@ -71,52 +71,24 @@ export function Feedback({ state, best = null, rushAdvice = null }: { state: Sta
         finish typing {currentStructure(state).name}
       </span>
     );
-  } else if (state.status === 'ready' && state.config.review) {
-    content = (
-      <span className="text-dim">
-        {state.config.due ? (
-          <>
-            due today · <span className="hidden sm:inline">spaced review across your decks · </span>name each region
-          </>
-        ) : (
-          <>review · {state.config.mode === 'practice' ? 'type each term you missed' : 'name each region you missed'}</>
-        )}
-        <span className="hidden sm:inline"> · no clock</span>
-      </span>
-    );
-  } else if (state.status === 'ready' && rush && state.day !== null) {
-    content = (
-      <span className="text-dim">
-        daily #{dayNumber(state.day)} · one attempt<span className="hidden sm:inline"> · the same regions for everyone today</span>
-        {best ? <> · best <span className="text-sub">{best}</span></> : null}
-      </span>
-    );
-  } else if (state.status === 'ready' && rush && rushAdvice) {
-    // Rush drills speed on a deck already known; below that, recall teaches it faster.
-    content = (
-      <span className="text-dim">
-        {rushAdvice.firstTry === null ? (
-          <>
-            new to {rushAdvice.deck}? <span className="text-sub">learn it in recall first</span>
-          </>
-        ) : (
-          <>
-            {rushAdvice.deck} first-try {Math.round(rushAdvice.firstTry * 100)}%
-            <span className="hidden sm:inline"> · rush works best above {Math.round(RUSH_READY * 100)}%</span> · <span className="text-sub">try recall first</span>
-          </>
-        )}
-      </span>
-    );
-  } else if (state.status === 'ready' && rush) {
-    content = (
-      <span className="text-dim">
-        {/* One line on every screen: the streak rule is dropped on narrow ones. */}
-        name as many as you can in 60s<span className="hidden sm:inline"> · streaks multiply points</span>
-        {best ? <> · best <span className="text-sub">{best}</span></> : null}
-      </span>
-    );
-  } else if (state.status === 'ready' && state.config.mode === 'practice') {
-    content = <span className="text-dim">type the name of the highlighted region</span>;
+  } else if (state.status === 'ready' && !state.config.review) {
+    // Before the first key: only what changes what the player does next.
+    const line =
+      rush && state.day !== null ? (
+        `daily #${dayNumber(state.day)} · one attempt`
+      ) : rush && rushAdvice ? (
+        // Rush drills speed on a deck already known; below that, recall teaches it faster.
+        `${rushAdvice.firstTry === null ? 'new to' : 'still learning'} ${rushAdvice.deck}? try recall first`
+      ) : rush && best ? (
+        <>
+          best <span className="text-sub">{best}</span>
+        </>
+      ) : rush ? (
+        'name as many as you can in 60 seconds'
+      ) : newcomer && state.config.mode === 'practice' ? (
+        'type the name of the highlighted region'
+      ) : null;
+    content = line && <span className="text-dim">{line}</span>;
   }
 
   return (

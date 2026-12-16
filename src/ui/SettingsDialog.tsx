@@ -5,19 +5,21 @@ import { contrast, PRESETS, resolveTheme, THEME_ORDER, type ThemeBase } from './
 
 interface Props {
   open: boolean;
+  /** Opened from the footer's "about": start with that section open and in view. */
+  about: boolean;
   settings: Settings;
   /** The whole record, for export. */
   progress: Progress;
   onChange: (s: Settings) => void;
   onReset: () => void;
   onImport: (p: Progress) => void;
-  onFeedback: () => void;
   onClose: () => void;
 }
 
-export function SettingsDialog({ open, settings, progress, onChange, onReset, onImport, onFeedback, onClose }: Props) {
+export function SettingsDialog({ open, about, settings, progress, onChange, onReset, onImport, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const aboutRef = useRef<HTMLDetailsElement>(null);
   const [confirming, setConfirming] = useState(false);
   // An import read from a file, waiting for the player to confirm that it replaces this browser's progress.
   const [pending, setPending] = useState<Progress | null>(null);
@@ -44,14 +46,19 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      if (aboutRef.current) aboutRef.current.open = about;
+      if (about) aboutRef.current?.scrollIntoView({ block: 'start' });
+      else d.scrollTop = 0;
+    }
     if (!open && d.open) d.close();
     if (!open) {
       setConfirming(false);
       setPending(null);
       setImportError(null);
     }
-  }, [open]);
+  }, [open, about]);
 
   return (
     <dialog
@@ -81,28 +88,28 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
 
         <Row
           title="adaptive order"
-          body="Regions you miss in recall and rush come up more often. The daily challenge is the same for everyone, so it never adapts. Applies from the next session."
+          body="Regions you miss come up more often."
         >
           <Toggle on={settings.adaptive} onToggle={() => onChange({ ...settings, adaptive: !settings.adaptive })} />
         </Row>
 
         <Row
           title="keyboard"
-          body="An on-screen keyboard colored by finger. In practice it lights the next key to press. It stays out of the way on touch screens and short windows."
+          body="Shows the next key in practice."
         >
           <Toggle on={settings.keyboard} onToggle={() => onChange({ ...settings, keyboard: !settings.keyboard })} />
         </Row>
 
         <Row
           title="region notes"
-          body="How to find each region and what it does. Practice shows them as you type. Recall and rush show them once the answer is out (and where a wrong name really is), so they never give the name away."
+          body="Where each region is and what it does."
         >
           <Toggle on={settings.regionFunctions} onToggle={() => onChange({ ...settings, regionFunctions: !settings.regionFunctions })} />
         </Row>
 
         <Row
           title="exam date"
-          body="Optional. Spaced reviews come back sooner as the date gets close, so every region is fresh on the day: no gap is longer than about a seventh of the days left."
+          body="Reviews come back sooner as it gets close."
         >
           <div className="flex flex-col items-end gap-1.5">
             <input
@@ -122,14 +129,14 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
         </Row>
 
         <Row
-          title="local progress"
-          body="Per-region stats, review dates and personal bests live only in this browser. Export saves them as a file you can import on another device or browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no cookies. Starting and finishing a game also sends a count with no ID attached: the mode, deck, device type, the site that linked here, roughly how many games this browser has played, and your country as Cloudflare sees it."
+          title="progress"
+          body="Saved only in this browser."
         >
-          <div className="flex flex-col items-end gap-2">
-            <button type="button" onClick={download} className="min-w-[5.5rem] rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
+          <div className="flex gap-2 max-sm:flex-col">
+            <button type="button" onClick={download} className="min-w-[4.5rem] rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
               export
             </button>
-            <button type="button" onClick={() => fileRef.current?.click()} className="min-w-[5.5rem] rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
+            <button type="button" onClick={() => fileRef.current?.click()} className="min-w-[4.5rem] rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
               import
             </button>
             <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => {
@@ -145,7 +152,7 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
                 } else setConfirming(true);
               }}
               onBlur={() => setConfirming(false)}
-              className={`min-w-[5.5rem] rounded px-3 py-1 text-sm ${confirming ? 'bg-error/15 text-error' : 'bg-bg text-sub hover:text-text'}`}
+              className={`min-w-[4.5rem] rounded px-3 py-1 text-sm ${confirming ? 'bg-error/15 text-error' : 'bg-bg text-sub hover:text-text'}`}
             >
               {confirming ? 'confirm reset' : 'reset'}
             </button>
@@ -173,17 +180,18 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
           </div>
         )}
 
-        <Row title="feedback" body="Tell us whether neurotype is helping you learn, and whether a test score changed. Only the first question is required, and nothing that identifies you is stored.">
-          <button type="button" onClick={onFeedback} className="rounded bg-bg px-3 py-1 text-sm text-sub hover:text-text">
-            send
-          </button>
-        </Row>
-
-        <section className="mt-7 border-t border-line/40 pt-5 text-xs leading-relaxed text-sub" aria-labelledby="sources-title">
-          <h3 id="sources-title" className="m-0 mb-2 text-sm font-normal text-text">
-            sources
-          </h3>
-          <p className="m-0">
+        <details ref={aboutRef} className="mt-7 border-t border-line/40 pt-5 text-xs leading-relaxed text-sub">
+          <summary className="cursor-pointer text-sm text-text">about, privacy and sources</summary>
+          <p className="m-0 mt-3">
+            Neurotype is a study aid, not a clinical tool. Region notes and symptoms are simplified to one line; most regions do
+            more than a line can say.
+          </p>
+          <p className="m-0 mt-2">
+            Your progress stays in this browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no
+            cookies. Starting and finishing a game also sends a count with no ID attached: the mode, deck, device type, the site
+            that linked here, roughly how many games this browser has played, and your country as Cloudflare sees it.
+          </p>
+          <p className="m-0 mt-2">
             Every figure is drawn from the{' '}
             <a className="text-text underline decoration-line underline-offset-2 hover:decoration-text" href="https://github.com/ggsegverse/python-ggseg" target="_blank" rel="noreferrer">
               ggseg
@@ -193,11 +201,6 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
             white-matter tracts (axial and coronal sections). The shapes are simplified 2D projections rather than photographs, and
             region boundaries are the atlas’s own, unedited. A highlighted structure is always a union of whole atlas regions; lobes
             follow FreeSurfer’s Desikan-Killiany lobe mapping.
-          </p>
-          <p className="m-0 mt-2">
-            Region notes (how to find a region and what it does) are simplified one-line summaries of standard neuroanatomy;
-            most regions do more than a line can say.
-            Neurotype is a study aid, not a clinical tool.
           </p>
           <ul className="mt-3 mb-0 list-none space-y-2 p-0 text-xs">
             <li>
@@ -233,7 +236,7 @@ export function SettingsDialog({ open, settings, progress, onChange, onReset, on
               DM Mono font (SIL Open Font License), React and Tailwind CSS (MIT): <License href="./licenses/third-party.txt">notices</License>.
             </li>
           </ul>
-        </section>
+        </details>
       </div>
     </dialog>
   );
@@ -256,7 +259,6 @@ function ThemePicker({ settings, onChange }: { settings: Settings; onChange: (s:
   return (
     <div className="mt-6">
       <div className="text-sm">theme</div>
-      <p className="m-0 mt-1 text-xs leading-relaxed text-sub">Colors for the whole game, saved in this browser. Custom starts from a preset and lets you pick the highlight color.</p>
       <div className="mt-3 grid grid-cols-5 gap-2" role="radiogroup" aria-label="theme">
         {THEME_ORDER.map((id) => {
           const p = resolveTheme({ ...settings, theme: id }).palette;
@@ -268,7 +270,7 @@ function ThemePicker({ settings, onChange }: { settings: Settings; onChange: (s:
               role="radio"
               aria-checked={active}
               onClick={() => onChange({ ...settings, theme: id })}
-              className={`flex flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[0.7rem] transition-colors ${active ? 'border-accent text-accent' : 'border-line/60 text-sub hover:text-text'}`}
+              className={`flex flex-col items-center gap-1.5 rounded-md border px-1 py-2 text-[0.6rem] transition-colors sm:text-[0.7rem] ${active ? 'border-accent text-accent' : 'border-line/60 text-sub hover:text-text'}`}
             >
               <span className="flex h-7 w-full max-w-12 items-center justify-center rounded" style={{ background: p.bg, boxShadow: `inset 0 0 0 1px ${p.line}` }} aria-hidden>
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: p.accent }} />

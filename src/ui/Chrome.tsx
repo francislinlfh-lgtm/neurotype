@@ -7,6 +7,9 @@ import { LENGTHS, type Config, type LengthId, type Mode } from '../game/types';
 /** The header tabs. Daily isn't a mode of its own: it is a rush run dealt from today's seed. */
 type Tab = Mode | 'daily';
 
+/** Tabs that aren't a game mode: they have their own screens, over a paused game. */
+export type Panel = 'learn' | 'damage';
+
 const TABS: { id: Tab; label: string; title: string }[] = [
   { id: 'practice', label: 'practice', title: 'the name is shown; type it' },
   { id: 'recall', label: 'recall', title: 'name the highlighted structure from memory' },
@@ -47,34 +50,47 @@ interface HeaderProps {
   onConfig: (c: Config) => void;
   onSettings: () => void;
   quiet: boolean;
-  /** The learn tab is open: it is the active tab, and choosing a mode leaves it. */
-  learning: boolean;
-  onLearn: () => void;
+  /** The open panel, if any: it is the active tab, and choosing a mode leaves it. */
+  panel: Panel | null;
+  onPanel: (p: Panel) => void;
 }
 
-export function Header({ config, onConfig, onSettings, quiet, learning, onLearn }: HeaderProps) {
+function SettingsButton({ onClick, className }: { onClick: () => void; className: string }) {
+  return (
+    <button type="button" onClick={onClick} aria-label="settings" title="settings" className={`rounded p-1.5 text-sub transition-colors hover:text-text ${className}`}>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
+        <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
+        <circle cx="16" cy="7" r="2" />
+        <circle cx="10" cy="17" r="2" />
+      </svg>
+    </button>
+  );
+}
+
+export function Header({ config, onConfig, onSettings, quiet, panel, onPanel }: HeaderProps) {
+  const mode = (t: (typeof TABS)[number]) => (
+    <Opt key={t.id} active={!panel && tabOf(config) === t.id} title={t.title} onClick={() => onConfig(withTab(config, t.id))}>
+      {t.label}
+    </Opt>
+  );
   return (
     <header className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 transition-opacity duration-300 ${quiet ? 'opacity-25 hover:opacity-100 focus-within:opacity-100' : ''}`}>
       <div className="flex items-center gap-2.5 select-none" aria-label="neurotype">
         <span className="mt-1 inline-block h-[5px] w-4 rounded-full bg-accent max-[359px]:hidden" aria-hidden />
         <span className="text-[1.3rem] leading-none tracking-tight text-text sm:text-[1.55rem]">neurotype</span>
       </div>
-      <nav className="flex flex-wrap items-center gap-0 text-[0.84rem] min-[400px]:gap-0.5 min-[400px]:text-[0.9rem] sm:gap-3 sm:text-[0.95rem]" aria-label="mode">
-        <Opt active={learning} title="study each region: name, where it is and what it does, with no clock" onClick={onLearn}>
+      {/* Phones: settings sits beside the name, so the six tabs fit on one line below. */}
+      <SettingsButton onClick={onSettings} className="sm:hidden" />
+      <nav className="flex flex-wrap items-center gap-0 text-[0.84rem] max-sm:-ml-1 max-sm:w-full max-sm:[&_button]:px-1 min-[400px]:gap-0.5 min-[400px]:text-[0.9rem] sm:gap-3 sm:text-[0.95rem]" aria-label="mode">
+        <Opt active={panel === 'learn'} title="study each region: name, where it is and what it does, with no clock" onClick={() => onPanel('learn')}>
           learn
         </Opt>
-        {TABS.map((t) => (
-          <Opt key={t.id} active={!learning && tabOf(config) === t.id} title={t.title} onClick={() => onConfig(withTab(config, t.id))}>
-            {t.label}
-          </Opt>
-        ))}
-        <button type="button" onClick={onSettings} aria-label="settings" title="settings" className="ml-1 rounded p-1.5 text-sub transition-colors hover:text-text">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden>
-            <path d="M4 7h10M18 7h2M4 17h4M12 17h8" />
-            <circle cx="16" cy="7" r="2" />
-            <circle cx="10" cy="17" r="2" />
-          </svg>
-        </button>
+        {TABS.slice(0, 2).map(mode)}
+        <Opt active={panel === 'damage'} title="a symptom is described; name or tap the region that is damaged" onClick={() => onPanel('damage')}>
+          damage
+        </Opt>
+        {TABS.slice(2).map(mode)}
+        <SettingsButton onClick={onSettings} className="ml-1 max-sm:hidden" />
       </nav>
     </header>
   );
@@ -102,7 +118,7 @@ export function ConfigBar({ config, onConfig, quiet, due, onDue, streak }: Confi
       {/* Rush (and so the daily) is always 60 seconds, so it has no length choice. */}
       {config.mode !== 'rush' && (
         <>
-          <span className="mx-3 h-4 w-px bg-line" aria-hidden />
+          <span className="mx-3 h-4 w-px bg-line max-sm:mx-0.5 max-sm:bg-transparent" aria-hidden />
           {LENGTH_ORDER.map((l) => (
             <Opt key={l} active={config.length === l} onClick={() => onConfig({ ...config, length: l })}>
               {l === 'count10' ? '10 questions' : LENGTHS[l].label}
@@ -112,7 +128,7 @@ export function ConfigBar({ config, onConfig, quiet, due, onDue, streak }: Confi
       )}
       {due > 0 && (
         <>
-          <span className="mx-3 h-4 w-px bg-line" aria-hidden />
+          <span className="mx-3 h-4 w-px bg-line max-sm:mx-0.5 max-sm:bg-transparent" aria-hidden />
           <button
             type="button"
             onClick={onDue}
@@ -141,7 +157,7 @@ export function LearnBar({ deck, onDeck }: { deck: LearnDeck; onDeck: (d: LearnD
           {DECKS[d].label}
         </Opt>
       ))}
-      <span className="mx-3 h-4 w-px bg-line" aria-hidden />
+      <span className="mx-3 h-4 w-px bg-line max-sm:mx-0.5 max-sm:bg-transparent" aria-hidden />
       <Opt active={deck === 'all'} title="every region from every deck, in one list" onClick={() => onDeck('all')}>
         all
       </Opt>
@@ -153,34 +169,25 @@ function Key({ children }: { children: ReactNode }) {
   return <kbd className="rounded bg-raised px-1.5 py-0.5 font-mono text-[0.7rem] text-sub">{children}</kbd>;
 }
 
-export function Footer({ onSources, onFeedback, quiet, mode, learning }: { onSources: () => void; onFeedback: () => void; quiet: boolean; mode: Mode; learning: boolean }) {
+/**
+ * Only the two keys with no button on screen are spelled out, and only where they work. The
+ * others (skip, hint, restart) are in their buttons' tooltips.
+ */
+export function Footer({ onAbout, onFeedback, quiet, keys }: { onAbout: () => void; onFeedback: () => void; quiet: boolean; keys: boolean }) {
   return (
-    <footer className={`flex flex-col items-center gap-3 text-xs text-dim transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`}>
-      {learning ? (
-        <div className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:[@media(pointer:fine)]:flex">
-          <span><Key>←</Key> <Key>→</Key> browse</span>
-          <span><Key>space</Key> reveal / next</span>
-        </div>
-      ) : (
-        <div className="hidden flex-wrap items-center justify-center gap-x-5 gap-y-2 sm:[@media(pointer:fine)]:flex">
+    <footer className={`flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-dim transition-opacity duration-300 ${quiet ? 'opacity-0' : ''}`}>
+      {keys && (
+        <span className="hidden items-center gap-x-5 sm:[@media(pointer:fine)]:flex">
           <span><Key>enter</Key> submit</span>
-          <span><Key>shift</Key> + <Key>enter</Key> skip</span>
-          {mode === 'recall' && <span><Key>?</Key> hint</span>}
           <span><Key>esc</Key> pause</span>
-          <span><Key>tab</Key> + <Key>enter</Key> restart</span>
-        </div>
-      )}
-      <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1">
-        <button type="button" onClick={onSources} className="text-dim transition-colors hover:text-sub">
-          atlas: ggseg · desikan-killiany · destrieux · aseg · tracula
-        </button>
-        <span className="text-line" aria-hidden>
-          ·
         </span>
-        <button type="button" onClick={onFeedback} className="text-dim transition-colors hover:text-sub">
-          feedback
-        </button>
-      </div>
+      )}
+      <button type="button" onClick={onAbout} className="text-dim transition-colors hover:text-sub">
+        about
+      </button>
+      <button type="button" onClick={onFeedback} className="text-dim transition-colors hover:text-sub">
+        feedback
+      </button>
     </footer>
   );
 }

@@ -1,11 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { DECKS, type DeckId } from '../../anatomy/structures';
 import { msUntilNextDay } from '../../game/daily';
 import { formatScore, splitRegions, type RegionResult, type RushSummary } from '../../game/scoring';
 import type { RushComparison } from '../../storage/progress';
-import { pct, secs } from '../format';
+import { pct } from '../format';
 import { MissedCard } from '../MissedCard';
-import { RushTrail } from './RushTrail';
 
 /** Daily challenge results replace "play again" with sharing and the time to the next one. */
 export interface DailyInfo {
@@ -16,12 +14,9 @@ export interface DailyInfo {
 }
 
 interface Props {
-  deck: DeckId;
   summary: RushSummary;
   /** How the run compared with personal bests; null for a daily run that was left early. */
   outcome: RushComparison | null;
-  /** Earlier scores on this deck, newest first. */
-  previous: string[];
   onRestart: () => void;
   /** Start a review of these structure ids. */
   onReview: (ids: string[]) => void;
@@ -31,10 +26,10 @@ interface Props {
 /** How many missed regions get a thumbnail; any beyond this are listed by name. */
 const THUMBS = 6;
 
-export function RushResults({ deck, summary, outcome, previous, onRestart, onReview, daily }: Props) {
+export function RushResults({ summary, outcome, onRestart, onReview, daily }: Props) {
   const restartRef = useRef<HTMLButtonElement>(null);
   useEffect(() => restartRef.current?.focus(), []);
-  const { strong, weak } = splitRegions(summary);
+  const { weak } = splitRegions(summary);
   const missed = weak.map((r) => r.structureId);
   const prev = outcome?.previousBest ?? null;
   const [shared, setShared] = useState<'idle' | 'copied' | 'failed'>('idle');
@@ -76,16 +71,11 @@ export function RushResults({ deck, summary, outcome, previous, onRestart, onRev
     );
   }
 
-  const prevCombo = outcome?.previousComboBest ?? null;
-  const comboNote = prevCombo === null ? null : outcome?.isNewComboBest ? 'new best' : `best ${prevCombo}`;
-
-  const stats: [string, string, string | null][] = [
-    ['identified', String(summary.identified), summary.recovered ? `${summary.recovered} recovered` : null],
-    ['accuracy', pct(summary.accuracy), null],
-    ['max combo', String(summary.maxCombo), comboNote],
-    ['avg correct time', secs(summary.meanCorrectMs), null],
+  const stats: [string, string][] = [
+    ['identified', String(summary.identified)],
+    ['acc', pct(summary.accuracy)],
+    ['best combo', String(summary.maxCombo)],
   ];
-  if (summary.slips > 0) stats.push(['typing slips', String(summary.slips), 'not counted']);
 
   return (
     <section className="mx-auto w-full max-w-[52rem] animate-fade-in" aria-label="results">
@@ -96,60 +86,20 @@ export function RushResults({ deck, summary, outcome, previous, onRestart, onRev
         </div>
         <div className="pb-1 text-sm">
           {bestLine}
-          <div className="text-dim">{daily ? daily.title : `rush · ${DECKS[deck].label} · 60s`}</div>
+          {daily && <div className="text-dim">{daily.title}</div>}
         </div>
       </div>
 
       <dl className="mt-8 flex flex-wrap gap-x-10 gap-y-3">
-        {stats.map(([k, v, note]) => (
+        {stats.map(([k, v]) => (
           <div key={k}>
             <dt className="text-sm text-sub">{k}</dt>
-            <dd className="m-0 text-xl tabular-nums">
-              {v}
-              {note && <span className={`ml-2 text-xs ${note === 'new best' ? 'text-accent' : 'text-sub'}`}>{note}</span>}
-            </dd>
+            <dd className="m-0 text-xl tabular-nums">{v}</dd>
           </div>
         ))}
       </dl>
 
-      {summary.trail.length > 0 && (
-        <div className="mt-8 max-w-[36rem]">
-          <RushTrail marks={summary.trail} />
-        </div>
-      )}
-
-      <div className="mt-10">
-        <h3 className="mb-4 text-sm font-normal text-sub">missed</h3>
-        {weak.length === 0 ? (
-          <p className="m-0 text-sm text-dim">{summary.identified ? 'nothing missed. clean run.' : 'no answers this run.'}</p>
-        ) : (
-          <>
-            <ul className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-5 p-0 sm:grid-cols-3">
-              {weak.slice(0, THUMBS).map((r) => (
-                <MissedCard key={r.structureId} region={r} detail={missDetail(r)} />
-              ))}
-            </ul>
-            {weak.length > THUMBS && (
-              <p className="mt-4 mb-0 text-sm text-text/80">
-                <span className="text-sub">also </span>
-                {weak
-                  .slice(THUMBS)
-                  .map((r) => r.name)
-                  .join(' · ')}
-              </p>
-            )}
-          </>
-        )}
-      </div>
-
-      {strong.length > 0 && (
-        <p className="mt-8 mb-0 text-sm leading-relaxed">
-          <span className="text-sub">identified </span>
-          <span className="text-text/80">{strong.map((r) => r.name).join(' · ')}</span>
-        </p>
-      )}
-
-      <div className="mt-12 flex flex-wrap items-center gap-x-4 gap-y-3">
+      <div className="mt-7 flex flex-wrap items-center gap-x-2 gap-y-3 text-sm">
         {/* The most useful next step goes first: share a daily, otherwise go over what was missed. */}
         <button
           ref={restartRef}
@@ -159,18 +109,13 @@ export function RushResults({ deck, summary, outcome, previous, onRestart, onRev
         >
           {daily ? 'copy result' : missed.length ? `review mistakes (${missed.length})` : 'play again'}
         </button>
-        <span className={`text-sm ${shared === 'copied' ? 'text-accent' : 'text-dim'}`} role="status">
-          {shared === 'copied' ? 'copied' : 'enter'}
+        <span className="text-sm text-accent empty:hidden" role="status">
+          {shared === 'copied' && 'copied'}
         </span>
         {missed.length > 0 && (
           <button type="button" onClick={daily ? () => onReview(missed) : onRestart} className="rounded px-3 py-2 text-sub transition-colors hover:text-text">
             {daily ? `review mistakes (${missed.length})` : 'play again'}
           </button>
-        )}
-        {previous.length > 0 && (
-          <span className="text-sm text-dim tabular-nums sm:ml-auto">
-            previous <span className="text-sub">{previous.slice(0, 5).join(' · ')}</span>
-          </span>
         )}
       </div>
 
@@ -187,6 +132,29 @@ export function RushResults({ deck, summary, outcome, previous, onRestart, onRev
       )}
 
       {daily && <NextDaily />}
+
+      <div className="mt-10">
+        {weak.length === 0 ? (
+          <p className="m-0 text-sm text-dim">{summary.identified ? 'nothing missed' : 'no answers'}</p>
+        ) : (
+          <>
+            <ul className="m-0 grid list-none grid-cols-2 gap-x-6 gap-y-5 p-0 sm:grid-cols-3" aria-label="missed">
+              {weak.slice(0, THUMBS).map((r) => (
+                <MissedCard key={r.structureId} region={r} detail={missDetail(r)} />
+              ))}
+            </ul>
+            {weak.length > THUMBS && (
+              <p className="mt-4 mb-0 text-sm text-text/80">
+                <span className="text-sub">also </span>
+                {weak
+                  .slice(THUMBS)
+                  .map((r) => r.name)
+                  .join(' · ')}
+              </p>
+            )}
+          </>
+        )}
+      </div>
     </section>
   );
 }
@@ -203,18 +171,15 @@ function NextDaily() {
   return (
     <p className="mt-4 mb-0 text-sm text-dim tabular-nums">
       next daily in {h > 0 ? `${h}h ` : ''}
-      {minutes % 60}m · rush any time
+      {minutes % 60}m
     </p>
   );
 }
 
-/** "you said “frontal” · got it later" */
+/** "you said “frontal”" */
 function missDetail(region: RegionResult): string {
-  const parts: string[] = [];
   // Distinct wrong names, most recent first, so a repeated confusion shows once.
   const guesses = [...new Set([...region.guesses].reverse())];
-  if (guesses.length) parts.push(`you said ${guesses.slice(0, 2).map((g) => `“${g}”`).join(', ')}`);
-  if (region.skipped) parts.push(region.skipped > 1 ? `skipped ×${region.skipped}` : 'skipped');
-  if (region.correct > 0) parts.push('got it later');
-  return parts.join(' · ') || 'missed';
+  if (guesses.length) return `you said ${guesses.slice(0, 2).map((g) => `“${g}”`).join(', ')}`;
+  return region.skipped ? 'skipped' : '';
 }
