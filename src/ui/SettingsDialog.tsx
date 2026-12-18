@@ -184,7 +184,11 @@ export function SettingsDialog({ open, about, settings, progress, onChange, onRe
           <summary className="cursor-pointer text-sm text-text">about, privacy and sources</summary>
           <p className="m-0 mt-3">
             Neurotype is a study aid, not a clinical tool. Region notes and symptoms are simplified to one line; most regions do
-            more than a line can say.
+            more than a line can say. The source code is on{' '}
+            <a className="text-text underline decoration-line underline-offset-2 hover:decoration-text" href="https://github.com/francislinlfh-lgtm/neurotype" target="_blank" rel="noreferrer">
+              GitHub
+            </a>
+            .
           </p>
           <p className="m-0 mt-2">
             Your progress stays in this browser. Visits are counted anonymously with Cloudflare Web Analytics, which sets no
