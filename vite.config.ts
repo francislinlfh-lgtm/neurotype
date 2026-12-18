@@ -24,7 +24,7 @@ function linkPreview(siteUrl: string | undefined): Plugin {
     name: 'neurotype:link-preview',
     apply: 'build',
     configResolved(config) {
-      if (!base) config.logger.warn('SITE_URL is not set: shared links will have no preview image. See README → Deploying.');
+      if (!base) config.logger.warn('SITE_URL is not set: shared links will have no preview image. See docs/development.md → Deploying.');
     },
     transformIndexHtml(): HtmlTagDescriptor[] {
       if (!base) return [];

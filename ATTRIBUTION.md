@@ -102,4 +102,4 @@ added without being listed there.
 ## Link preview image
 
 `public/og.png` is drawn from the same Desikan-Killiany geometry as the game, with the
-precentral gyrus lit. It is rendered by the dev-only page `og.html` (see the README).
+precentral gyrus lit. It is rendered by the dev-only page `og.html` (see docs/development.md).

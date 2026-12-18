@@ -63,8 +63,7 @@ field.
 Data is kept for three months. Query it with the
 [Analytics Engine SQL API](https://developers.cloudflare.com/analytics/analytics-engine/sql-api/):
 POST the SQL to `https://api.cloudflare.com/client/v4/accounts/<account id>/analytics_engine/sql`
-with an API token that has **Account → Account Analytics → Read**. Or ask Claude, which can run
-these through the Cloudflare connector. `SUM(_sample_interval)` counts events correctly even
+with an API token that has **Account → Account Analytics → Read**. `SUM(_sample_interval)` counts events correctly even
 if Analytics Engine starts sampling at high volume.
 
 Starts and finishes by device, last 7 days:
@@ -135,5 +134,5 @@ To check a deploy by hand, send an event with the version `deploy-check`, then l
 real numbers with `AND blob9 != 'deploy-check'`:
 
 ```bash
-curl -i -X POST https://playneurotype.com/api/event -H 'content-type: application/json' -H 'origin: https://playneurotype.com' -d '{"type":"start","mode":"practice","deck":"lobes","length":"time60","device":"desktop","source":"direct","played":"0","answered":0,"version":"deploy-check"}'
+curl -i -X POST https://<your site>/api/event -H 'content-type: application/json' -H 'origin: https://<your site>' -d '{"type":"start","mode":"practice","deck":"lobes","length":"time60","device":"desktop","source":"direct","played":"0","answered":0,"version":"deploy-check"}'
 ```

@@ -1,7 +1,7 @@
 // Cloudflare Workers: the Vite build in ./dist is served as static assets, and a small Worker
 // (worker/index.ts) answers /api/* only. Every other request goes straight to the assets
-// without running the Worker. Deploy with `npm run deploy`. See README → Deploying and
-// docs/feedback.md.
+// without running the Worker. Deploy with `npm run deploy`. See
+// docs/development.md → Deploying, and docs/feedback.md.
 {
   "name": "neurotype",
   "compatibility_date": "2026-11-06",
